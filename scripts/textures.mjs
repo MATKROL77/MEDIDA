@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { fractalNoise } from "../src/lib/noise.ts";
 import { leafLayout, plankLayout, streaks } from "../src/lib/texture-layout.ts";
 import { retone } from "../src/lib/tone.ts";
 
@@ -56,9 +57,9 @@ const cache = path.resolve(process.argv[2] ?? path.join(tmpdir(), "medida-tex"))
  */
 const SETS = [
   // nogal: chapa de veta derecha con sus vetas oscuras; marrón apagado, no anaranjado
-  { id: "nogal", slug: "black_walnut_veneer_01", use: "veneer", turn: true, seed: 11, leaves: [0.12, 0.26], leafTone: 0.05, streak: 0.07, tone: { color: "#7a5c46", contrast: 1.25, saturation: 0.8 } },
+  { id: "nogal", slug: "black_walnut_veneer_01", use: "veneer", res: "2k", turn: true, seed: 11, leaves: [0.12, 0.26], leafTone: 0.05, streak: 0.07, tone: { color: "#7a5c46", contrast: 1.25, saturation: 0.8 } },
   // roble: corte al cuarto, veta fina y pareja; el tono de un roble natural sin teñir
-  { id: "roble", slug: "oak_veneer_04", use: "veneer", turn: true, seed: 23, leaves: [0.11, 0.24], leafTone: 0.02, streak: 0.035, tone: { color: "#c9a67e", contrast: 1.5, saturation: 0.85 } },
+  { id: "roble", slug: "oak_veneer_04", use: "veneer", res: "2k", turn: true, seed: 23, leaves: [0.11, 0.24], leafTone: 0.02, streak: 0.035, tone: { color: "#c9a67e", contrast: 1.5, saturation: 0.85 } },
   // roble claro en tablas anchas, al aceite: el piso acompaña, el protagonista es el mueble
   { id: "piso-madera", slug: "laminate_floor_02", use: "planks", rows: 8, seed: 5, plankTone: 0.045, lay: "v", tone: { color: "#c5ab88", contrast: 1.05, saturation: 0.8 } },
   // pinotea plastificada: tablas angostas y largas (la foto, a la mitad de ancho), rojiza
@@ -69,13 +70,18 @@ const SETS = [
   { id: "pared", slug: "beige_wall_001", use: "relief" },
   // las telas: `contrast` es cuánto se marca la trama sobre el color (desvío, de 0 a 255). Un
   // tapizado a la distancia de un catálogo es casi liso: la trama se adivina, no se cuenta
-  { id: "tela-lino", slug: "rough_linen", use: "detail", contrast: 12 },
-  { id: "tela-pana", slug: "velour_velvet", use: "detail", contrast: 9 },
-  // bouclé de rulo cerrado, del que se usa en tapicería
-  { id: "tela-boucle", slug: "curly_teddy_natural", use: "detail", contrast: 16 },
+  // de cerca una tela se mira a centímetros: la foto de 2k, llevada a 1024 px (un cuarto de
+  // milímetro por píxel), alcanza para contar los hilos del lino y los rulos del bouclé
+  { id: "tela-lino", slug: "rough_linen", use: "detail", res: "2k", contrast: 12 },
+  { id: "tela-pana", slug: "velour_velvet", use: "detail", res: "2k", contrast: 9 },
+  // bouclé de rulo cerrado, del que se usa en tapicería (el 3D lo achica: ver photo.ts)
+  { id: "tela-boucle", slug: "curly_teddy_natural", use: "detail", res: "2k", contrast: 16 },
   { id: "tela-lana", slug: "poly_wool_herringbone", use: "detail", contrast: 30 },
-  { id: "tela-cuero", slug: "brown_leather", use: "detail", contrast: 13 },
+  { id: "tela-cuero", slug: "brown_leather", use: "detail", res: "2k", contrast: 13 },
   { id: "piedra", slug: "marble_01", use: "color" },
+  // sin foto: se calculan acá (ver `procedural`)
+  { id: "melamina", use: "stipple" },
+  { id: "metal-cepillado", use: "brushed" },
 ];
 
 /** lado de la foto de origen y de la textura armada, en píxeles */
@@ -96,6 +102,9 @@ async function fetchJson(url) {
   if (!res.ok) throw new Error(`${url} respondió ${res.status}`);
   return res.json();
 }
+
+/** la trama de las telas, en píxeles de lado */
+const DETAIL = 1024;
 
 async function download(url, file) {
   if (await exists(file)) return;
@@ -189,14 +198,14 @@ function turned(img, normal) {
  * consigo misma: lo oscuro (el poro, la veta) queda hundido. Solo el detalle
  * fino: las manchas grandes de tono no son relieve.
  */
-function reliefFrom(photo, strength) {
+function reliefFrom(photo, strength, scale = 1) {
   const n = photo.size;
   const grey = new Float32Array(n * n);
   for (let i = 0; i < n * n; i++) grey[i] = (photo.data[i * 3] * 0.299 + photo.data[i * 3 + 1] * 0.587 + photo.data[i * 3 + 2] * 0.114) / 255;
   // se le resta su propio promedio de los alrededores (a 8 px): queda lo fino
   const blur = (src, horizontal) => {
     const dst = new Float32Array(n * n);
-    const r = 8;
+    const r = Math.round(8 * scale);
     for (let y = 0; y < n; y++)
       for (let x = 0; x < n; x++) {
         let sum = 0;
@@ -292,7 +301,7 @@ function veneerSheet(photo, set) {
         // espejada sobre sí misma y en una puerta alta se veía la raya (la foto empalma sola)
         const sy = (y + leaf.along) % n;
         // el veteado ancho no baja derecho como una regla: ondula apenas a lo largo
-        const sway = Math.round(5 * Math.sin((2 * Math.PI * y) / size + leaf.along) + 3 * Math.sin((6 * Math.PI * y) / size));
+        const sway = Math.round((n / 1024) * (5 * Math.sin((2 * Math.PI * y) / size + leaf.along) + 3 * Math.sin((6 * Math.PI * y) / size)));
         const gain = leaf.gain * bands[(x + sway + size) % size];
         const from = (sy * n + sx) * 3;
         const to = (y * size + x) * 3;
@@ -377,12 +386,84 @@ function plankFloor(photo, set) {
   };
 }
 
+/**
+ * Un mapa de normales a partir de un relieve (alturas centradas en 0) que
+ * empalma consigo mismo. `slope`: cuánto inclina una diferencia de altura de 1
+ * entre dos píxeles vecinos.
+ */
+function normalFromHeight(h, w, hgt, slope) {
+  const data = Buffer.alloc(w * hgt * 3);
+  const at = (x, y) => h[((y + hgt) % hgt) * w + ((x + w) % w)];
+  for (let y = 0; y < hgt; y++)
+    for (let x = 0; x < w; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * slope;
+      const dy = (at(x, y - 1) - at(x, y + 1)) * slope;
+      const len = Math.hypot(dx, dy, 1);
+      const to = (y * w + x) * 3;
+      data[to] = Math.round(127.5 - (dx / len) * 127.5);
+      data[to + 1] = Math.round(127.5 - (dy / len) * 127.5);
+      data[to + 2] = Math.round(127.5 + (1 / len) * 127.5);
+    }
+  return data;
+}
+
+/** un gris (0 a 1 por píxel) en tres canales */
+function greyImage(values, w, hgt) {
+  const data = Buffer.alloc(w * hgt * 3);
+  for (let i = 0; i < w * hgt; i++) data[i * 3] = data[i * 3 + 1] = data[i * 3 + 2] = Math.max(0, Math.min(255, Math.round(values[i] * 255)));
+  return data;
+}
+
+const rawWebp = (data, w, hgt, quality) => sharp(data, { raw: { width: w, height: hgt, channels: 3 } }).webp({ quality, effort: 6 });
+
+/**
+ * Las terminaciones que no salen de una foto.
+ * - stipple: la melamina. Una placa melamínica no es un color plano: el papel
+ *   impregnado lleva un poro muy fino (de menos de un milímetro) que corta el
+ *   reflejo, y su brillo no es parejo de punta a punta. Relieve a un cuarto de
+ *   milímetro por píxel y una rugosidad que varía apenas, en manchas de
+ *   decenas de centímetros. Su color no se toca: es el del catálogo.
+ * - brushed: el aluminio cepillado de tiradores, perfiles y barrales. Rayas
+ *   finas a lo largo de la pieza, en el relieve y en el brillo.
+ * La rugosidad se guarda alrededor de 0,8 (204 de 255): el material la
+ * multiplica por su rugosidad, que se divide por ese promedio.
+ */
+async function procedural(set) {
+  const file = (suffix) => path.join(out, `${set.id}${suffix}.webp`);
+  if (set.use === "stipple") {
+    // 512 px sobre 12,5 cm: celdas de ~1,5 mm y dos capas más finas. Es ruido: no se nota
+    // que se repite, y a esta medida pesa poco
+    const n = 512;
+    const h = fractalNoise(n, n, { cellsX: 80, cellsY: 80, octaves: 3, gain: 0.5, seed: 71 });
+    await rawWebp(normalFromHeight(h, n, n, 0.5), n, n, 70).toFile(file("-nor"));
+    // el brillo: manchas grandes y suaves sobre un metro
+    const m = 512;
+    const clouds = fractalNoise(m, m, { cellsX: 3, cellsY: 3, octaves: 4, gain: 0.55, seed: 83 });
+    await rawWebp(greyImage(clouds.map((v) => 0.8 + v * 0.035), m, m), m, m, 82).toFile(file("-rough"));
+    return { size: [0.125, 0.125], rough: [1, 1], maps: ["normal", "roughness"] };
+  }
+  // brushed: 8 cm de lado; las rayas corren a lo alto de la imagen (la V, el largo de la pieza)
+  const n = 512;
+  const lines = fractalNoise(n, n, { cellsX: 192, cellsY: 3, octaves: 3, gain: 0.6, seed: 97 });
+  await rawWebp(normalFromHeight(lines, n, n, 0.35), n, n, 76).toFile(file("-nor"));
+  const streak = fractalNoise(n, n, { cellsX: 96, cellsY: 2, octaves: 2, gain: 0.5, seed: 101 });
+  await rawWebp(greyImage(streak.map((v) => 0.8 + v * 0.06), n, n), n, n, 80).toFile(file("-rough"));
+  return { size: [0.08, 0.08], maps: ["normal", "roughness"] };
+}
+
 await mkdir(out, { recursive: true });
 await mkdir(cache, { recursive: true });
 const manifest = {};
 const credits = [];
 
 for (const set of SETS) {
+  if (set.use === "stipple" || set.use === "brushed") {
+    manifest[set.id] = await procedural(set);
+    credits.push(`| ${set.id} | Calculada por \`scripts/textures.mjs\` (ruido, sin foto) | MEDIDA |`);
+    console.log(`${set.id}: ${manifest[set.id].maps.join(", ")}`);
+    continue;
+  }
+  const res = set.res ?? "1k";
   const [files, info] = await Promise.all([fetchJson(`https://api.polyhaven.com/files/${set.slug}`), fetchJson(`https://api.polyhaven.com/info/${set.slug}`)]);
   const src = {};
   for (const [key, map] of [
@@ -390,9 +471,9 @@ for (const set of SETS) {
     ["nor", "nor_gl"],
     ["rough", "Rough"],
   ]) {
-    const url = files[map]?.["1k"]?.jpg?.url;
+    const url = files[map]?.[res]?.jpg?.url;
     if (!url) continue;
-    src[key] = path.join(cache, `${set.slug}_${key}.jpg`);
+    src[key] = path.join(cache, `${set.slug}_${key}${res === "1k" ? "" : `_${res}`}.jpg`);
     await download(url, src[key]);
   }
 
@@ -402,7 +483,9 @@ for (const set of SETS) {
   const file = (suffix) => path.join(out, `${set.id}${suffix}.webp`);
 
   if (set.use === "veneer" && src.diff) {
-    const photo = await raw(src.diff, SOURCE);
+    // con la foto de 2k la placa se arma al doble y se achica al final: la veta queda nítida
+    const side = res === "2k" ? 2 * SOURCE : SOURCE;
+    const photo = await raw(src.diff, side);
     const sheet = veneerSheet(set.turn ? turned(photo, false) : photo, set);
     await webp(seamless({ data: toned(sheet.data, set.tone), size: sheet.size }), BUILT, 80).toFile(file(""));
     // la placa armada cubre el doble que la foto; el relieve sigue a la medida de la foto
@@ -413,7 +496,8 @@ for (const set of SETS) {
     // el relieve sale de la foto misma: el poro y la veta oscura van hundidos, como en una
     // chapa de verdad o en una melamina de poro sincronizado. (El mapa de normales que trae
     // la foto es casi plano: comprimido para la web no queda nada.)
-    await webp(seamless(reliefFrom(set.turn ? turned(photo, false) : photo, set.pore ?? 1), true, true), SOURCE, 72).toFile(file("-nor"));
+    // el poro, a dos píxeles por milímetro: es lo que se ve al acercarse a una puerta
+    await webp(seamless(reliefFrom(set.turn ? turned(photo, false) : photo, set.pore ?? 1, side / SOURCE), true, true), side, set.norQuality ?? 70).toFile(file("-nor"));
     entry.maps.push("normal");
     if (src.rough) {
       const rough = await raw(src.rough, 512);
@@ -463,7 +547,7 @@ for (const set of SETS) {
   if (set.use === "detail" && src.diff) {
     // en gris, con un promedio claro y el contraste de cada tela: multiplica el color
     // elegido sin oscurecerlo
-    const { data, info } = await sharp(src.diff).resize(512).toColourspace("b-w").raw().toBuffer({ resolveWithObject: true });
+    const { data, info } = await sharp(src.diff).resize(set.res ? DETAIL : 512).toColourspace("b-w").raw().toBuffer({ resolveWithObject: true });
     await sharp(normalized(Float32Array.from(data), set.contrast), { raw: { width: info.width, height: info.height, channels: 1 } })
       .webp({ quality: 82 })
       .toFile(file(""));
@@ -471,7 +555,7 @@ for (const set of SETS) {
   }
   if (set.use === "shade" && src.nor) {
     // la trama sale del relieve: cuánta luz recibe cada rulo con luz de arriba a la izquierda
-    const { data, info } = await sharp(src.nor).resize(512).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const { data, info } = await sharp(src.nor).resize(set.res ? DETAIL : 512).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const l = [-0.45, 0.5, 0.74];
     const values = new Float32Array(info.width * info.height);
     for (let i = 0; i < values.length; i++) {
@@ -483,10 +567,12 @@ for (const set of SETS) {
   }
   if (set.use !== "veneer" && set.use !== "planks") {
     if (src.nor) {
-      await sharp(src.nor).resize(set.use === "color" ? 1024 : 512).webp({ quality: 86 }).toFile(file("-nor"));
+      const fine = set.use !== "color" && set.res;
+      await sharp(src.nor).resize(set.use === "color" || fine ? 1024 : 512).webp({ quality: fine ? 80 : 86 }).toFile(file("-nor"));
       entry.maps.push("normal");
     }
     if (src.rough) {
+      // la rugosidad de una tela es casi pareja (todo mate): con 256 px sobra
       await sharp(src.rough).resize(set.use === "color" ? 512 : 256).grayscale().webp({ quality: 78 }).toFile(file("-rough"));
       entry.maps.push("roughness");
     }
@@ -503,7 +589,8 @@ await writeFile(
   [
     "# Texturas",
     "",
-    "Todas son de [Poly Haven](https://polyhaven.com), con licencia CC0 (dominio público).",
+    "Las fotográficas son de [Poly Haven](https://polyhaven.com), con licencia CC0 (dominio público).",
+    "Las que dicen «calculada» no salen de una foto: las arma el script con ruido.",
     "Las genera `scripts/textures.mjs`.",
     "",
     "| Uso | Textura | Autor |",

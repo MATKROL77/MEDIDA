@@ -84,7 +84,8 @@ export default function RenderStage() {
       floor: floor && FLOORS.some((f) => f.id === floor) ? floor : "madera",
       wall: WALL_COLORS.find((w) => w.id === q.get("pared"))?.hex ?? WALL_COLORS[0].hex,
       backdrop: backdrop && /^[0-9a-f]{6}$/i.test(backdrop) ? `#${backdrop}` : undefined,
-      framing: Math.min(1.5, Math.max(0.5, Number(q.get("encuadre")) || 1)),
+      // hasta 0,15: un primer plano para mirar la trama de una tela o el poro de una chapa
+      framing: Math.min(1.5, Math.max(0.15, Number(q.get("encuadre")) || 1)),
       deco: q.get("deco") !== "0",
       photo: q.get("foto") === "1" ? { samples: Math.min(4000, Number(q.get("muestras")) || 600), pixels: Math.min(8e6, Number(q.get("px")) || 2e6) } : null,
       furniture: (() => {

@@ -18,8 +18,10 @@ export type PhotoId = keyof typeof manifest;
  * `size`: lo que cubre la foto de color, en metros. `relief`: lo que cubre su
  * relieve cuando no es lo mismo (una chapa se arma en una placa de 2 m con
  * hojas de la foto, pero su poro sigue repitiéndose cada metro: ahí no se nota).
+ * `rough`: lo que cubre la rugosidad cuando tampoco es lo mismo (en la melamina
+ * el poro es de milímetros y las manchas de brillo, de decenas de centímetros).
  */
-type Entry = { size: number[]; relief?: number[]; maps: string[]; average?: number[] };
+type Entry = { size: number[]; relief?: number[]; rough?: number[]; maps: string[]; average?: number[] };
 
 export const PHOTOS = manifest as Record<PhotoId, Entry>;
 
@@ -33,13 +35,24 @@ const sets = new Map<PhotoId, Promise<PhotoSet>>();
  * tapicería van a escala real: a la distancia de un catálogo un lino se ve
  * casi liso, con la trama apenas adivinada, y agrandada se lee gruesa y
  * ruidosa. Solo la lana de espiga (alfombras, buzos) se agranda, para que su
- * dibujo se alcance a leer.
+ * dibujo se alcance a leer. El bouclé se achica: la foto es de un peluche de
+ * rulos de un centímetro y el bouclé de tapicería los tiene de 4 a 6 mm.
  */
-const READABLE: Partial<Record<PhotoId, number>> = { "tela-lana": 1.8 };
+const READABLE: Partial<Record<PhotoId, number>> = { "tela-lana": 1.8, "tela-boucle": 0.65 };
+
+/** lo que mide la foto de color puesta en el 3D (a lo ancho, en metros) */
+export const photoTile = (id: PhotoId) => PHOTOS[id].size[0] * (READABLE[id] ?? 1);
 
 /** cambia cada vez que un material recibe su foto: el modo foto rearma la escena cuando pasa */
 let version = 0;
 export const photoVersion = () => version;
+
+/**
+ * Filtrado anisótropo: una puerta o una tapa vista de costado conserva la veta
+ * nítida en vez de lavarse. three.js lo recorta a lo que da la placa de video;
+ * en un teléfono se queda en 8, que cuesta menos y en esa pantalla no se nota.
+ */
+const ANISOTROPY = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches ? 8 : 16;
 
 function load(url: string, srgb: boolean): Promise<THREE.Texture> {
   return new Promise((resolve, reject) =>
@@ -47,7 +60,7 @@ function load(url: string, srgb: boolean): Promise<THREE.Texture> {
       url,
       (t) => {
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        t.anisotropy = 8;
+        t.anisotropy = ANISOTROPY;
         if (srgb) t.colorSpace = THREE.SRGBColorSpace;
         resolve(t);
       },
@@ -71,7 +84,9 @@ export function photoSet(id: PhotoId): Promise<PhotoSet> {
       const k = READABLE[id] ?? 1;
       const relief = e.relief ?? e.size;
       map?.repeat.set(1 / (e.size[0] * k), 1 / (e.size[1] * k));
-      for (const t of [normalMap, roughnessMap]) t?.repeat.set(1 / (relief[0] * k), 1 / (relief[1] * k));
+      normalMap?.repeat.set(1 / (relief[0] * k), 1 / (relief[1] * k));
+      const rough = e.rough ?? relief;
+      roughnessMap?.repeat.set(1 / (rough[0] * k), 1 / (rough[1] * k));
       return { map, normalMap, roughnessMap };
     });
     // si una textura no llega, el material se queda con su color liso: nunca negro
