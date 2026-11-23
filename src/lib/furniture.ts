@@ -816,7 +816,7 @@ function organicSofa(v: Record<string, Value>, c: FurnitureConfig): ReturnType<B
 }
 
 /** `wall`: el mueble va contra una pared (la tele, lo que se cuelga, lo que se apoya atrás) */
-type Builder = (v: Record<string, Value>, c: FurnitureConfig) => { parts: Part[]; drawers: number; doors: number; center?: boolean; gap?: number; wall?: boolean };
+type Builder = (v: Record<string, Value>, c: FurnitureConfig) => { parts: Part[]; drawers: number; doors: number; center?: boolean; gap?: number; wall?: boolean; mount?: "always" | "decor" };
 
 const BUILDERS: Record<string, Builder> = {
   mesas(v, c) {
@@ -1030,7 +1030,7 @@ const BUILDERS: Record<string, Builder> = {
     const topY = lift + h;
     if (bedside) {
       parts.push(...stage.bedsideScene(w, d, topY));
-      return { parts, drawers, doors, wall: true };
+      return { parts, drawers, doors, wall: true, mount: floating ? "always" : undefined };
     }
     parts.push(...stage.coffeeScene(w, d, topY), stage.rug("deco:rug", -460, -380, w + 920, d + 760, stage.rugFor(materialById(c.front).color)));
     // en el estante de abajo, si lo hay y queda a la vista
@@ -1188,7 +1188,8 @@ const BUILDERS: Record<string, Builder> = {
         shelfDecor(parts, `deco:n${i}:b`, x, base + T, 20, cw, inner / 2, i * 3 + 2, false);
       }
     }
-    return { parts, drawers, doors, wall: true };
+    // flotante, el mueble va colgado; si no, lo que cuelga es la tele
+    return { parts, drawers, doors, wall: true, mount: floating ? "always" : "decor" };
   },
 
   bibliotecas(v, c) {
@@ -1708,7 +1709,7 @@ const BUILDERS: Record<string, Builder> = {
 export type FurnitureBuild = { assembly: Assembly; parts: Part[]; doors: number; drawers: number };
 
 export function buildFurniture(config: FurnitureConfig): FurnitureBuild {
-  const { parts, drawers, doors, center, gap, wall } = BUILDERS[config.family](config.values, config);
+  const { parts, drawers, doors, center, gap, wall, mount } = BUILDERS[config.family](config.values, config);
   // cada tira, con la luz que tira sobre lo que tiene alrededor
   lightUp(parts);
   // lo que va en el medio del ambiente se separa de la pared; lo demás queda apoyado contra ella
@@ -1753,6 +1754,7 @@ export function buildFurniture(config: FurnitureConfig): FurnitureBuild {
     bounds: { min, max },
     room,
     walls: wall ? "back" : "none",
+    mount,
   };
   return { assembly, parts: own, doors, drawers };
 }

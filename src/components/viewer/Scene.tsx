@@ -9,7 +9,7 @@ import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
 import { aspectReach } from "@/lib/framing";
-import type { Assembly, RunAssembly } from "@/lib/assembly";
+import { needsWall, type Assembly, type RunAssembly } from "@/lib/assembly";
 import { ledHex, type WardrobeConfig } from "@/lib/model";
 import { neutralInverse } from "@/lib/tone";
 
@@ -35,7 +35,8 @@ export type ViewerProps = {
   xray: boolean;
   explode: boolean;
   lights: boolean;
-  environment: { mode: "room" | "studio"; wall: string; floor: FloorType };
+  /** "studio": fondo liso; "floor": con piso; "room": piso y paredes */
+  environment: { mode: "studio" | "floor" | "room"; wall: string; floor: FloorType };
   view: { name: ViewName; nonce: number };
   onReady?: () => void;
   /** cuánto corrió el cliente cada hoja corrediza (mm); vacío = cerradas */
@@ -127,7 +128,11 @@ function AnimDriver({ props, kit }: { props: ViewerProps; kit: MaterialKit }) {
   anim.explode.target = props.explode ? 1 : 0;
   anim.xray.target = props.xray ? 1 : 0;
   anim.lights.target = lightsOn ? 1 : 0;
-  anim.room.target = props.environment.mode === "room" ? 1 : 0;
+  const mode = props.environment.mode;
+  anim.room.target = mode === "room" ? 1 : 0;
+  anim.floor.target = mode === "studio" ? 0 : 1;
+  // lo colgado no puede quedar en el aire: sobre fondo liso, solo su pared
+  anim.wall.target = mode === "room" || needsWall(props.assembly) ? 1 : 0;
 
   const led = useMemo(() => new THREE.Color(ledHex(props.config)), [props.config]);
   // el difusor encendido se ve casi blanco, con el tono de la tira: así el halo es de luz y no una aureola de color
@@ -162,6 +167,8 @@ function AnimDriver({ props, kit }: { props: ViewerProps; kit: MaterialKit }) {
     moving = step(anim.xray, d, SOFT) || moving;
     moving = step(anim.lights, d, SOFT) || moving;
     moving = step(anim.room, d, SOFT) || moving;
+    moving = step(anim.floor, d, SOFT) || moving;
+    moving = step(anim.wall, d, SOFT) || moving;
     if (moving) anim.activeAt = performance.now();
 
     const l = anim.lights.v;
@@ -181,7 +188,7 @@ function AnimDriver({ props, kit }: { props: ViewerProps; kit: MaterialKit }) {
     kit.glass.opacity = GLASS_OPACITY * (1 - 0.7 * x);
     // con los LED prendidos el ambiente baja un poco, como al atardecer: no a oscuras
     scene.environmentIntensity = LIGHT.environment * (1 - DUSK * l);
-    bg.cur.copy(bg.studio).lerp(bg.room, anim.room.v).multiplyScalar(1 - 0.2 * l);
+    bg.cur.copy(bg.studio).lerp(bg.room, anim.floor.v).multiplyScalar(1 - 0.2 * l);
     scene.background = bg.cur;
   });
   return null;
@@ -364,8 +371,11 @@ function Centered({ assembly, children }: { assembly: Assembly; children: React.
   const sv = useRef<SpringVec | null>(null);
   if (!sv.current) sv.current = new SpringVec(target);
   sv.current.set(target);
+  const anim = useSceneAnim();
   useFrame((_, dt) => {
-    sv.current!.step(clampDt(dt), FIRM);
+    // mientras se recentra, la escena está viva: el visor no se duerme a mitad de camino
+    // (dejaba el mueble corrido a un costado y las sombras viejas pegadas en la pared)
+    if (sv.current!.step(clampDt(dt), FIRM)) anim.activeAt = performance.now();
     ref.current?.position.set(sv.current!.v[0] * MM, 0, sv.current!.v[1] * MM);
   });
   return <group ref={ref}>{children}</group>;
@@ -475,7 +485,9 @@ function CameraRig({ assembly, view, intro, sway, framing, minRadius }: { assemb
       w.flying = true;
       return;
     }
-    const t = state.clock.elapsedTime;
+    // reloj de la página: el de three vuelve a cero al despertar el visor y el vaivén saltaba
+    const t = performance.now() / 1000;
+    void state;
     if (w.flying) {
       // retoma desde donde quedó la cámara, sin salto
       w.base = controls.getAzimuthalAngle();
@@ -631,12 +643,13 @@ function Wardrobe({ props, kit, hq }: { props: ViewerProps; kit: MaterialKit; hq
       <Room
         min={(props.assembly.room ?? props.assembly.bounds).min}
         max={(props.assembly.room ?? props.assembly.bounds).max}
-        walls={walls}
+        // fuera de la habitación, la única pared posible es la de atrás de lo colgado
+        walls={props.environment.mode === "room" ? walls : walls === "none" ? "none" : "back"}
         wall={props.environment.wall}
         floor={props.environment.floor}
       />
       {/* sombra de apoyo: lo que hace que el mueble pise el piso en vez de flotar */}
-      <Grounding assembly={props.assembly} hq={hq} strength={props.environment.mode === "room" ? 0.62 : 0.5} />
+      <Grounding assembly={props.assembly} hq={hq} strength={props.environment.mode === "studio" ? 0.5 : 0.62} />
       {props.assembly.runs.map((run) => (
         <RunGroup key={run.index} run={run}>
           <Presence parts={run.parts}>
@@ -650,7 +663,10 @@ function Wardrobe({ props, kit, hq }: { props: ViewerProps; kit: MaterialKit; hq
                 const age = typeof performance === "undefined" ? 0 : (performance.now() - anim.bornAt) / 1000;
                 const e = entranceOf(p, boxes.get(run.index)!, walls);
                 const first = props.intro !== false && age < 1.2;
-                entrance = { delay: first ? 0.25 + e.order * 1.45 + run.index * 0.15 : 0.02 + e.order * 0.4, from: props.intro === false ? null : e.from };
+                // solo el armado de entrada llega volando desde afuera. Una pieza que aparece por un
+                // cambio (una medida, un módulo, un estante) crece en su lugar enseguida: el mueble
+                // que se está editando nunca se va de la pantalla ni queda a medio armar
+                entrance = first ? { delay: 0.25 + e.order * 1.45 + run.index * 0.15, from: e.from } : { delay: 0, from: null };
                 entrances.current.set(key, entrance);
               }
               return <PartNode key={p.id} part={p} exiting={gone} kit={kit} delay={entrance?.delay ?? 0} from={entrance?.from} moduleAt={moduleAt.get(run.index)} onSelect={props.onSelect} onLeaf={props.onLeaf} hidden={hidden.get(run.index)?.get(p.id)} />;
@@ -963,6 +979,8 @@ export default function Scene(props: ViewerProps) {
       xray: spring(),
       lights: spring(),
       room: spring(props.environment.mode === "room" ? 1 : 0),
+      floor: spring(props.environment.mode === "studio" ? 0 : 1),
+      wall: spring(props.environment.mode === "room" || needsWall(props.assembly) ? 1 : 0),
       bornAt: typeof performance === "undefined" ? 0 : performance.now(),
       // sin entrada: lo que se monta en el primer momento aparece ya armado
       settledUntil: intro || typeof performance === "undefined" ? 0 : performance.now() + 500,

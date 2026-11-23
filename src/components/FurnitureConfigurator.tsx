@@ -14,6 +14,7 @@ import { FLOORS, WALL_COLORS, type FloorType } from "@/components/viewer/constan
 import { PhotoBadge, PhotoToggle, usePhotoMode } from "@/components/PhotoControls";
 import type { ViewName } from "@/components/viewer/Scene";
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
+import { needsWall } from "@/lib/assembly";
 import { undressed } from "@/lib/decor";
 import { addDesign, clearDraft, getDesign, nextName, readDraft, updateDesign, useDesigns, writeDraft } from "@/lib/designStore";
 import { fabricStyle } from "@/lib/swatch";
@@ -53,7 +54,8 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
   // la alfombra, la tele, las lámparas: se pueden sacar para ver el mueble solo
   const [deco, setDeco] = useState(true);
   const [view, setView] = useState<{ name: ViewName; nonce: number }>({ name: "three", nonce: 0 });
-  const [environment, setEnvironment] = useState<{ mode: "room" | "studio"; wall: string; floor: FloorType }>({ mode: "room", wall: WALL_COLORS[0].hex, floor: "madera" });
+  // arranca en fondo liso: el mueble solo; el piso y las paredes se suman a pedido
+  const [environment, setEnvironment] = useState<{ mode: "studio" | "floor" | "room"; wall: string; floor: FloorType }>({ mode: "studio", wall: WALL_COLORS[0].hex, floor: "madera" });
   const [ready, setReady] = useState(false);
   // el módulo tocado en el 3D, para cambiarlo solo (en las familias que lo permiten)
   const [picked, setPicked] = useState<number | null>(null);
@@ -102,6 +104,7 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
   // lo que no se puede elegir con lo que ya está elegido, y por qué
   const locked = useMemo(() => spec.locks?.(config.values) ?? {}, [spec, config.values]);
   const shown = useMemo(() => (deco ? build.assembly : undressed(build.assembly)), [deco, build.assembly]);
+  const hangs = needsWall(shown);
   const movable = build.doors + build.drawers > 0;
 
   // el 3D del placard pide una configuración de placard: se le pasa lo que mira (terminaciones y si hay puertas)
@@ -338,13 +341,22 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
           </Section>
 
           <Section title="Tu ambiente" hint="Solo para imaginarlo: no cambia el precio">
-            <Segmented value={environment.mode} options={[{ id: "room", label: "Showroom" }, { id: "studio", label: "Fondo liso" }]} onChange={(mode) => setEnvironment((e) => ({ ...e, mode }))} />
-            {environment.mode === "room" && (
+            <Segmented
+              value={environment.mode}
+              options={[
+                { id: "studio", label: "Fondo liso" },
+                { id: "floor", label: "Con piso" },
+                { id: "room", label: "Piso y paredes" },
+              ]}
+              onChange={(mode) => setEnvironment((e) => ({ ...e, mode }))}
+            />
+            {/* lo que va colgado muestra su pared aun sobre fondo liso: su color también se elige */}
+            {(environment.mode !== "studio" || hangs) && (
               <div className="fade-in flex flex-wrap gap-2.5">
-                {WALL_COLORS.map((w) => (
+                {(environment.mode === "room" || hangs) && WALL_COLORS.map((w) => (
                   <button key={w.id} type="button" title={w.name} aria-label={`Pared ${w.name.toLowerCase()}`} aria-pressed={environment.wall === w.hex} onClick={() => setEnvironment((e) => ({ ...e, wall: w.hex }))} className={`swatch size-9 rounded-full border-2 ${environment.wall === w.hex ? "border-ink" : "border-surface ring-1 ring-line"}`} style={{ background: w.hex }} />
                 ))}
-                {FLOORS.map((f) => (
+                {environment.mode !== "studio" && FLOORS.map((f) => (
                   <button key={f.id} type="button" title={f.name} aria-label={`Piso ${f.name.toLowerCase()}`} aria-pressed={environment.floor === f.id} onClick={() => setEnvironment((e) => ({ ...e, floor: f.id }))} className={`swatch size-9 rounded-lg border-2 ${environment.floor === f.id ? "border-ink" : "border-surface ring-1 ring-line"}`} style={{ background: f.swatch }} />
                 ))}
               </div>

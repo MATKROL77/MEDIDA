@@ -261,6 +261,12 @@ export type Assembly = {
   room?: { min: Vec3; max: Vec3 };
   /** qué paredes necesita el mueble en el showroom: ninguna, una atrás, o dos (placard en L) */
   walls?: "none" | "back" | "l-left" | "l-right";
+  /**
+   * Si el mueble necesita la pared para entenderse: "always" cuando va colgado (un mueble de TV
+   * flotante, una mesa de luz colgada); "decor" cuando lo que cuelga es la decoración (la tele).
+   * Sobre fondo liso, esos muebles muestran solo la pared.
+   */
+  mount?: "always" | "decor";
 };
 
 /** bisagras por puerta según su alto: lo que recomiendan los fabricantes de herrajes */
@@ -1432,4 +1438,11 @@ export function buildAssembly(config: WardrobeConfig): Assembly {
 /** todas las piezas de todos los tramos, con sus terminaciones */
 export function allParts(assembly: Assembly): Part[] {
   return assembly.runs.flatMap((r) => r.parts.flatMap((p) => [p, ...(p.details ?? []).map((d) => ({ ...d, run: p.run }))]));
+}
+
+/** si la escena tiene que mostrar la pared aunque el fondo sea liso: lo colgado no puede quedar en el aire */
+export function needsWall(assembly: Pick<Assembly, "mount" | "runs">): boolean {
+  if (assembly.mount === "always") return true;
+  if (assembly.mount !== "decor") return false;
+  return assembly.runs.some((r) => r.parts.some((p) => p.decor && p.id.startsWith("deco:tv")));
 }

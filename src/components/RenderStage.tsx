@@ -42,6 +42,7 @@ export default function RenderStage() {
     explode: boolean;
     xray: boolean;
     room: boolean;
+    floorOnly: boolean;
     floor: FloorType;
     wall: string;
     backdrop: string | undefined;
@@ -79,6 +80,7 @@ export default function RenderStage() {
       explode: q.get("explotado") === "1",
       xray: q.get("adentro") === "1",
       room: q.get("ambiente") === "habitacion",
+      floorOnly: q.get("ambiente") === "piso",
       floor: floor && FLOORS.some((f) => f.id === floor) ? floor : "madera",
       wall: WALL_COLORS.find((w) => w.id === q.get("pared"))?.hex ?? WALL_COLORS[0].hex,
       backdrop: backdrop && /^[0-9a-f]{6}$/i.test(backdrop) ? `#${backdrop}` : undefined,
@@ -127,7 +129,7 @@ export default function RenderStage() {
         xray={state.xray}
         explode={state.explode}
         lights={state.lights}
-        environment={{ mode: state.room ? "room" : "studio", wall: state.wall, floor: state.floor }}
+        environment={{ mode: state.room ? "room" : state.floorOnly ? "floor" : "studio", wall: state.wall, floor: state.floor }}
         view={{ name: state.view, nonce: 0 }}
         intro={false}
         orbit="none"

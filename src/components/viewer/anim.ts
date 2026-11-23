@@ -89,7 +89,12 @@ export type SceneAnim = {
   explode: Spring;
   xray: Spring;
   lights: Spring;
+  /** paredes de habitación (piso y paredes) */
   room: Spring;
+  /** el piso (con piso, o piso y paredes) */
+  floor: Spring;
+  /** la pared de fondo: en la habitación, o sola detrás de lo que va colgado */
+  wall: Spring;
   /** cuándo arrancó la escena: las piezas del primer cuadro entran escalonadas */
   bornAt: number;
   /** hasta este momento, lo que se monta aparece armado en vez de crecer (escenas sin entrada) */

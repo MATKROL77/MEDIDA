@@ -246,9 +246,12 @@ export function Room({ min, max, walls, wall, floor }: Props) {
 
   useFrame((_, dt) => {
     const d = clampDt(dt);
-    sv.current.step(d, SOFT);
+    if (sv.current.step(d, SOFT)) anim.activeAt = performance.now();
     const [l, r, zb, zf] = sv.current.v;
-    const room = anim.room.v;
+    // cada parte del ambiente con su resorte: el piso, la pared y el zócalo (que solo va con los dos)
+    const floorOn = anim.floor.v;
+    const wallOn = anim.wall.v;
+    const amount = { floor: floorOn, cove: floorOn, wall: wallOn, skirt: Math.min(wallOn, floorOn) };
     // el piso y el fondo quedan quietos bajo la cámara: el mueble se centra corriéndose (ver
     // `Centered`) y el piso deshace ese corrimiento. Así el borde donde el piso se pierde
     // queda igual de lejos para todos lados, también con un sillón en el medio del ambiente,
@@ -258,9 +261,10 @@ export function Room({ min, max, walls, wall, floor }: Props) {
     mats.wall.color.lerp(wallColor.current, 1 - Math.exp(-d * 6));
     for (const m of FADING) {
       const material = mats[m];
-      material.opacity = room;
-      material.depthWrite = room > 0.98;
-      material.visible = room > 0.01;
+      const k = amount[m];
+      material.opacity = k;
+      material.depthWrite = k > 0.98;
+      material.visible = k > 0.01;
     }
     // fundido del piso: cuando el nuevo tapa al viejo, pasa a ser el de abajo
     const f = fade.current;
@@ -269,8 +273,8 @@ export function Room({ min, max, walls, wall, floor }: Props) {
     if (base.current) base.current.visible = !plain;
     if (f.active) {
       f.v = Math.min(1, f.v + d * 2.2);
-      mats.floorNext.opacity = f.v * room;
-      mats.floorNext.visible = room > 0.01;
+      mats.floorNext.opacity = f.v * floorOn;
+      mats.floorNext.visible = floorOn > 0.01;
       if (f.v >= 1) {
         applyFloor(mats.floor, {
           map: mats.floorNext.map,
@@ -285,8 +289,8 @@ export function Room({ min, max, walls, wall, floor }: Props) {
       }
     }
     // sobre fondo liso no hay piso: la sombra de la luz principal se pinta sola
-    mats.shadow.opacity = 0.26 * (1 - room);
-    mats.shadow.visible = room < 0.99;
+    mats.shadow.opacity = 0.26 * (1 - floorOn);
+    mats.shadow.visible = floorOn < 0.99;
 
     const h = WALL_HEIGHT * MM;
     const t = WALL_THICK * MM;

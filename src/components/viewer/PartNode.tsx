@@ -1219,7 +1219,11 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
 
   useFrame((state, dt) => {
     const d = clampDt(dt);
-    const now = state.clock.elapsedTime;
+    // el reloj propio de la página, en segundos: el de three vuelve a cero cada vez que el visor
+    // se duerme y se despierta, y con él todas las piezas creían que todavía no les tocaba
+    // aparecer (se achicaban hasta desaparecer y volvían a armarse)
+    const now = performance.now() / 1000;
+    void state;
     if (born.current === null) born.current = now;
     const s = sv.current!;
     let moving = s.step(d, FIRM);
@@ -1275,6 +1279,8 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
     }
 
     const m = mesh.current;
+    // mientras llega volando no hace sombra: lejos del mueble, la sombra caía sola sobre la pared
+    if (m && part.kind !== "glow") m.castShadow = castShadow && f < 0.002;
     // abierto o despiezado, la ranura deja de existir: todas las caras con el material de
     // siempre; con rayos X también (los frentes se vuelven transparentes y la copia no los sigue)
     // (y mientras la pieza llega volando: suelta en el aire se ve entera)
@@ -1441,6 +1447,7 @@ function LedLight({ part, kit }: { part: Part; kit: MaterialKit }) {
  * encogerse, así no desaparecen de golpe.
  */
 export function Presence({ parts, children }: { parts: Part[]; children: (p: Part, exiting: boolean) => ReactNode }) {
+  const anim = useSceneAnim();
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   const registry = useRef(new Map<string, { part: Part; exitAt: number | null }>());
   const now = typeof performance === "undefined" ? 0 : performance.now();
@@ -1454,7 +1461,11 @@ export function Presence({ parts, children }: { parts: Part[]; children: (p: Par
   const pending = [...registry.current.values()].some((e) => e.exitAt !== null);
   useEffect(() => {
     if (!pending) return;
-    const id = setTimeout(rerender, 650);
+    // al borrar una pieza la escena cambia aunque nada se mueva: las sombras se vuelven a calcular
+    const id = setTimeout(() => {
+      anim.activeAt = performance.now();
+      rerender();
+    }, 650);
     return () => clearTimeout(id);
   });
   return <>{[...registry.current.values()].map((e) => children(e.part, e.exitAt !== null))}</>;

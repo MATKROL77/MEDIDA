@@ -118,8 +118,9 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
   const canvasRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLElement>(null);
   const shrink = useScrollShrink(portrait, sectionRef, spacerRef, canvasRef, tabsRef);
-  const [environment, setEnvironment] = useState<{ mode: "room" | "studio"; wall: string; floor: FloorType }>({
-    mode: "room",
+  const [environment, setEnvironment] = useState<{ mode: "studio" | "floor" | "room"; wall: string; floor: FloorType }>({
+    // arranca en fondo liso: el mueble solo; el piso y las paredes se suman a pedido
+    mode: "studio",
     wall: WALL_COLORS[0].hex,
     floor: "madera",
   });
@@ -946,14 +947,15 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
                 <Segmented
                   value={environment.mode}
                   options={[
-                    { id: "room", label: "Showroom" },
                     { id: "studio", label: "Fondo liso" },
+                    { id: "floor", label: "Con piso" },
+                    { id: "room", label: "Piso y paredes" },
                   ]}
                   onChange={(mode) => setEnvironment((e) => ({ ...e, mode }))}
                 />
-                {environment.mode === "room" && (
+                {environment.mode !== "studio" && (
                   <div className="fade-in space-y-4">
-                    <div className="space-y-2.5">
+                    <div className={`space-y-2.5 ${environment.mode === "room" ? "" : "hidden"}`}>
                       <p className="text-sm">
                         Pared: <span className="text-ink-2">{WALL_COLORS.find((w) => w.hex === environment.wall)?.name}</span>
                       </p>
