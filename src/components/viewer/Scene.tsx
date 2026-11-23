@@ -11,7 +11,6 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { aspectReach } from "@/lib/framing";
 import { needsWall, type Assembly, type RunAssembly } from "@/lib/assembly";
 import { ledHex, type WardrobeConfig } from "@/lib/model";
-import { neutralInverse } from "@/lib/tone";
 
 import { clampDt, DRAWER, FIRM, HEAVY, type SceneAnim, SceneAnimContext, SOFT, spring, springFor, SpringVec, step, useSceneAnim } from "./anim";
 import { drawerGroupsOf, entranceOf, isCovered, leavesOf, overlaps, sweep } from "@/lib/motion";
@@ -22,7 +21,7 @@ import type { FloorType } from "./constants";
 import { Grounding } from "./Grounding";
 import { washMaterial } from "./ledWash";
 import { createPhotoBus, photoCapable, type PhotoBus, PhotoMode, type PhotoStatus } from "./PhotoMode";
-import { Room, type Walls } from "./Room";
+import { backdropColor, Room, type Walls } from "./Room";
 
 export type ViewName = "front" | "three" | "side" | "top" | "back";
 
@@ -81,15 +80,12 @@ export type ViewerProps = {
   photoPixels?: number;
 };
 
-/** fondo liso de partida: un gris apenas cálido, para que la madera no se enfríe */
-export const STUDIO_BACKDROP = "#f0efed";
-
-/** un color de fondo, con la luz que tiene que traer para salir de ese color después de la curva de tonos */
-function backdropColor(hex: string): THREE.Color {
-  const c = new THREE.Color(hex);
-  const [r, g, b] = neutralInverse([c.r, c.g, c.b]);
-  return c.setRGB(r, g, b);
-}
+/**
+ * fondo liso de partida: un gris cálido claro, de la familia del beige de la
+ * página. Más oscuro que una melamina blanca, para que un placard blanco se
+ * despegue del fondo, y cálido para que la madera no se enfríe
+ */
+export const STUDIO_BACKDROP = "#e9e4dc";
 
 /**
  * La luz del 3D rápido, como la de un planificador de muebles: mucha luz
@@ -102,6 +98,16 @@ function backdropColor(hex: string): THREE.Color {
  * sobre fondo liso: el mueble no cambia de cara al cambiar de ambiente.
  */
 const LIGHT = { environment: 0.72, sky: 1.15, key: 2.2 } as const;
+/**
+ * Cómo se gira la foto del estudio alrededor del mueble (del lado de la luz
+ * principal; del otro, en espejo). Tal como viene, el fondo blanco grande del
+ * estudio queda detrás del mueble y los frentes reflejan la parte oscura.
+ * Girada, ese fondo queda adelante y del lado de la luz principal (una fuente
+ * enorme y suave: el brillo largo y parejo de un laqueado), un softbox queda
+ * del costado contrario como relleno y el otro, atrás, marca el contorno de
+ * las tapas y los cantos.
+ */
+const ENV_TURN = 2.44;
 /** con los LED prendidos el ambiente baja, como al atardecer: no a oscuras */
 const DUSK = 0.5;
 /** cuánto brilla el difusor de una tira prendida: lo justo para pasar el umbral del resplandor y dejar un halo suave */
@@ -266,9 +272,17 @@ function KeyLight({ span, shape, rich }: { span: number; shape: WardrobeConfig["
   const key = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const softbox = useRef<THREE.RectAreaLight>(null);
-  const side = shape === "l-right" ? -1 : 1;
+  // la luz principal entra del lado contrario al de la vista de tres cuartos (que mira desde la
+  // derecha): así el frente queda iluminado y el costado que se ve, en una sombra suave, y el
+  // mueble tiene volumen; la sombra cae atrás y al costado, donde se ve. En un placard en L
+  // entra del lado abierto: la pared del costado la taparía
+  const side = shape === "l-left" ? 1 : -1;
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    scene.environmentRotation.set(0, -side * ENV_TURN, 0);
+  }, [scene, side]);
   // la ventana: de costado y de frente, a media altura; la luz entra hasta el fondo de un placard abierto
-  const keyPos = useMemo(() => new THREE.Vector3(side * 3.9, 4.4, 4.6), [side]);
+  const keyPos = useMemo(() => new THREE.Vector3(side * 3.9, 5.4, 4.6), [side]);
   const softPos = useMemo(() => new THREE.Vector3(side * 4.5, 4.2, 3.6), [side]);
   useEffect(() => softbox.current?.lookAt(0, 0.6, 0), [softPos]);
   useFrame(() => {
@@ -647,9 +661,12 @@ function Wardrobe({ props, kit, hq }: { props: ViewerProps; kit: MaterialKit; hq
         walls={props.environment.mode === "room" ? walls : walls === "none" ? "none" : "back"}
         wall={props.environment.wall}
         floor={props.environment.floor}
+        tone={props.backdrop ?? STUDIO_BACKDROP}
       />
       {/* sombra de apoyo: lo que hace que el mueble pise el piso en vez de flotar */}
-      <Grounding assembly={props.assembly} hq={hq} strength={props.environment.mode === "studio" ? 0.5 : 0.62} />
+      <Grounding assembly={props.assembly} hq={hq} strength={props.environment.mode === "studio" ? 0.85 : 0.7} />
+      {/* lo colgado, sobre fondo liso: la misma sombra en la pared que lo sostiene */}
+      {needsWall(props.assembly) && <Grounding assembly={props.assembly} hq={hq} strength={1} plane="wall" />}
       {props.assembly.runs.map((run) => (
         <RunGroup key={run.index} run={run}>
           <Presence parts={run.parts}>
@@ -902,8 +919,8 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
         <Environment files={STUDIO_HDRI} />
       </Suspense>
       <KeyLight span={span} shape={props.config.shape} rich={!!props.confine} />
-      {/* sombras de borde difuso, que se abren con la distancia, como bajo la luz de un showroom */}
-      <SoftShadows size={22} samples={8} focus={0.55} />
+      {/* sombras de borde difuso, que se abren con la distancia, como bajo el softbox grande de un estudio */}
+      <SoftShadows size={40} samples={8} focus={0.55} />
       <Wardrobe props={props} kit={kit} hq={props.hq} />
       <ViewZoom zoom={props.zoom} />
       <ShadowGate />

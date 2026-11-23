@@ -4,17 +4,20 @@
  * Sombra de apoyo: lo que hace que el mueble pise el piso en vez de flotar.
  *
  * Es la sombra que deja la luz pareja del ambiente debajo y alrededor de lo
- * que está cerca del piso: oscura donde el mueble toca, cada vez más clara
- * con la altura. Se saca mirando el mueble desde abajo (una cámara a ras del
- * piso que apunta para arriba y guarda qué tan cerca está cada cosa), se
- * desenfoca y se pinta sobre el piso.
+ * que está cerca del piso, como en una foto de catálogo: una línea oscura y
+ * corta justo donde el mueble toca (bajo cada pata, el zócalo o la base) y,
+ * alrededor, una penumbra amplia y suave que se aclara con la altura. Se saca
+ * mirando el mueble desde abajo (una cámara a ras del piso que apunta para
+ * arriba y guarda qué tan cerca está cada cosa), se desenfoca dos veces, una
+ * fina para el contacto y otra amplia para la penumbra, y se pinta sobre el piso.
  *
  * Es un truco del 3D rápido (`userData.fake`): en el modo foto la sombra de
  * verdad la calcula el trazado.
  *
  * Costo: mientras algo se mueve, un dibujo más del mueble por cuadro en un
- * mapa chico (256 px en calidad alta, 128 en la liviana) y cuatro pasadas de
- * desenfoque sobre ese mapa. Con todo quieto se refresca cada tanto y nada más.
+ * mapa chico (512 px en calidad alta, 256 en la liviana) y seis pasadas de
+ * desenfoque, cuatro de ellas sobre un mapa de la mitad. Con todo quieto se
+ * refresca cada tanto y nada más.
  */
 
 import { useFrame, useThree } from "@react-three/fiber";
@@ -27,14 +30,23 @@ import type { Assembly } from "@/lib/assembly";
 import { type SceneAnim, useSceneAnim } from "./anim";
 
 const MM = 0.001;
-/** hasta qué altura (m) algo oscurece el piso que tiene debajo */
-const REACH = 0.6;
+/** hasta qué altura (m) algo oscurece el piso que tiene debajo: entra la tapa de una mesa */
+const REACH = 0.9;
+/** hasta qué distancia (m) algo oscurece la pared que tiene detrás: la tele, el mueble colgado */
+const REACH_WALL = 0.45;
 /** cuánto sobra el mapa alrededor del mueble (m): entran las puertas abiertas y el desenfoque */
-const MARGIN = 0.85;
+const MARGIN = 0.95;
 /** la cámara va apenas bajo el piso: lo que apoya justo en el piso no queda cortado */
 const DROP = 0.01;
-/** el desenfoque, en metros: una pasada fina y otra amplia */
-const BLUR = [0.016, 0.04];
+/** el desenfoque del contacto, en metros: corto, para que la línea bajo cada pata quede marcada */
+const BLUR_CORE = [0.006, 0.012];
+/** el de la penumbra, en metros, sobre el mapa de la mitad: amplia y sin bordes */
+const BLUR_WIDE = [0.05, 0.1];
+/**
+ * cuánto oscurecen el contacto y la penumbra (antes de la intensidad general). En la pared la
+ * penumbra pesa más: lo colgado no la toca, y es esa sombra la que lo despega del fondo
+ */
+const WEIGHTS = { floor: [0.92, 0.6], wall: [0.85, 0.85] } as const;
 /** después de un cambio, la sombra se recalcula en cada cuadro durante este tiempo (ms) */
 const ACTIVE_MS = 3200;
 /** con todo quieto, cada cuántos cuadros se refresca (por lo que termina de bajar tarde) */
@@ -46,11 +58,15 @@ void main() {
   #include <begin_vertex>
   #include <project_vertex>
 }`;
-// la profundidad de una cámara sin perspectiva es la altura sobre el piso, de 0 a 1
+// la profundidad de una cámara sin perspectiva es la altura sobre el piso, de 0 a 1. Se guardan
+// dos pesos: el del contacto (rojo), que solo cuenta a pocos centímetros del piso, y el de la
+// penumbra (alfa), que se apaga despacio con la altura
 const DEPTH_FRAGMENT = /* glsl */ `
 void main() {
-  float near = 1.0 - gl_FragCoord.z;
-  gl_FragColor = vec4(1.0, 1.0, 1.0, near * sqrt(near));
+  float near = clamp(1.0 - gl_FragCoord.z, 0.0, 1.0);
+  float n2 = near * near;
+  float n4 = n2 * n2;
+  gl_FragColor = vec4(n4 * n4 * n4, 0.0, 0.0, pow(near, 1.3));
 }`;
 const BLUR_VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -58,18 +74,41 @@ void main() {
   vUv = uv;
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
-// campana de 9 muestras en 5 lecturas; la última pasada apaga los bordes del mapa
+// campana de 9 muestras en 5 lecturas, sobre los dos pesos a la vez
 const BLUR_FRAGMENT = /* glsl */ `
 uniform sampler2D map;
 uniform vec2 stride;
-uniform float edge;
 varying vec2 vUv;
 void main() {
-  float a = texture2D(map, vUv).a * 0.2270270270;
-  a += (texture2D(map, vUv + stride * 1.3846153846).a + texture2D(map, vUv - stride * 1.3846153846).a) * 0.3162162162;
-  a += (texture2D(map, vUv + stride * 3.2307692308).a + texture2D(map, vUv - stride * 3.2307692308).a) * 0.0702702703;
-  vec2 border = smoothstep(vec2(0.0), vec2(edge), min(vUv, 1.0 - vUv));
-  gl_FragColor = vec4(1.0, 1.0, 1.0, a * mix(1.0, border.x * border.y, step(0.0001, edge)));
+  vec4 a = texture2D(map, vUv) * 0.2270270270;
+  a += (texture2D(map, vUv + stride * 1.3846153846) + texture2D(map, vUv - stride * 1.3846153846)) * 0.3162162162;
+  a += (texture2D(map, vUv + stride * 3.2307692308) + texture2D(map, vUv - stride * 3.2307692308)) * 0.0702702703;
+  gl_FragColor = a;
+}`;
+const SHADOW_VERTEX = /* glsl */ `
+uniform vec2 flip;
+varying vec2 vUv;
+void main() {
+  // el mapa se saca desde atrás del plano (desde abajo del piso, desde detrás de la pared):
+  // una de sus coordenadas corre al revés que la del plano
+  vUv = mix(uv, 1.0 - uv, flip);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+// el contacto y la penumbra se suman como dos sombras, y se apagan antes del borde del mapa
+const SHADOW_FRAGMENT = /* glsl */ `
+uniform sampler2D core;
+uniform sampler2D wide;
+uniform vec3 color;
+uniform float opacity;
+uniform vec2 weights;
+varying vec2 vUv;
+void main() {
+  float c = texture2D(core, vUv).r * weights.x;
+  float w = texture2D(wide, vUv).a * weights.y;
+  vec2 border = smoothstep(vec2(0.0), vec2(0.1), min(vUv, 1.0 - vUv));
+  float a = (1.0 - (1.0 - c) * (1.0 - w)) * border.x * border.y * opacity;
+  gl_FragColor = vec4(color, a);
+  #include <colorspace_fragment>
 }`;
 
 /** algo se está moviendo: puertas, cajones, hojas o la vista explotada */
@@ -82,45 +121,70 @@ function moving(anim: SceneAnim): boolean {
 
 type Props = {
   assembly: Assembly;
-  /** calidad alta: mapa de 256 px; liviana, 128 */
+  /** calidad alta: mapa de 512 px; liviana, 256 */
   hq: boolean;
   /** qué tan oscura es la sombra bajo lo que toca el piso */
   strength: number;
+  /**
+   * dónde se pinta: en el piso, o en la pared del estudio detrás de lo colgado (la tele, un
+   * mueble flotante), que sin esa sombra parecen pegados a un fondo y no colgados de una pared
+   */
+  plane?: "floor" | "wall";
 };
 
-export function Grounding({ assembly, hq, strength }: Props) {
+export function Grounding({ assembly, hq, strength, plane = "floor" }: Props) {
+  const wall = plane === "wall";
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const anim = useSceneAnim();
-  const size = hq ? 256 : 128;
+  const size = hq ? 512 : 256;
 
   const kit = useMemo(() => {
     const options = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, stencilBuffer: false };
+    // el contacto, a toda resolución; la penumbra, en un mapa de la mitad (es borrosa: no hace falta más)
     const a = new THREE.WebGLRenderTarget(size, size, { ...options, depthBuffer: true });
     const b = new THREE.WebGLRenderTarget(size, size, { ...options, depthBuffer: false });
-    // el mapa se saca mirando para arriba: su V corre al revés que la del plano del piso
-    a.texture.repeat.set(1, -1);
-    a.texture.offset.set(0, 1);
+    const c = new THREE.WebGLRenderTarget(size / 2, size / 2, { ...options, depthBuffer: false });
+    const d = new THREE.WebGLRenderTarget(size / 2, size / 2, { ...options, depthBuffer: false });
     const depth = new THREE.ShaderMaterial({ vertexShader: DEPTH_VERTEX, fragmentShader: DEPTH_FRAGMENT, side: THREE.DoubleSide, blending: THREE.NoBlending });
     const blur = new THREE.ShaderMaterial({
       vertexShader: BLUR_VERTEX,
       fragmentShader: BLUR_FRAGMENT,
-      uniforms: { map: { value: null as THREE.Texture | null }, stride: { value: new THREE.Vector2() }, edge: { value: 0 } },
+      uniforms: { map: { value: null as THREE.Texture | null }, stride: { value: new THREE.Vector2() } },
       depthTest: false,
       depthWrite: false,
       blending: THREE.NoBlending,
     });
     const quad = new FullScreenQuad(blur);
-    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, REACH + DROP);
-    // mira para arriba; lo de arriba de la imagen es el frente del mueble
-    camera.rotation.set(Math.PI / 2, 0, 0);
-    const shadow = new THREE.MeshBasicMaterial({ map: a.texture, color: "#2a1c12", transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
-    return { a, b, depth, blur, quad, camera, shadow, hidden: [] as THREE.Object3D[], clear: new THREE.Color() };
-  }, [size]);
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, (wall ? REACH_WALL : REACH) + DROP);
+    // en el piso mira para arriba (lo de arriba de la imagen es el frente del mueble); en la
+    // pared, desde atrás hacia el frente
+    if (wall) camera.rotation.set(0, Math.PI, 0);
+    else camera.rotation.set(Math.PI / 2, 0, 0);
+    const shadow = new THREE.ShaderMaterial({
+      vertexShader: SHADOW_VERTEX,
+      fragmentShader: SHADOW_FRAGMENT,
+      uniforms: {
+        core: { value: a.texture },
+        wide: { value: d.texture },
+        // un marrón muy oscuro: sobre el beige, una sombra negra se ve sucia
+        color: { value: new THREE.Color("#2a1d13") },
+        opacity: { value: 0 },
+        flip: { value: wall ? new THREE.Vector2(1, 0) : new THREE.Vector2(0, 1) },
+        weights: { value: new THREE.Vector2(...WEIGHTS[plane]) },
+      },
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    return { a, b, c, d, depth, blur, quad, camera, shadow, hidden: [] as THREE.Object3D[], clear: new THREE.Color() };
+  }, [size, wall, plane]);
   useEffect(
     () => () => {
       kit.a.dispose();
       kit.b.dispose();
+      kit.c.dispose();
+      kit.d.dispose();
       kit.depth.dispose();
       kit.blur.dispose();
       kit.quad.dispose();
@@ -129,16 +193,22 @@ export function Grounding({ assembly, hq, strength }: Props) {
     [kit],
   );
 
-  // el rectángulo del piso que se mira: el mueble, lo que lo acompaña y un margen
+  // el rectángulo que se mira: el mueble, lo que lo acompaña y un margen. `w` y `d` son el
+  // ancho y el largo del plano (en la pared, el ancho y el alto); `at`, dónde va el plano
   const box = useMemo(() => {
     const { min, max } = assembly.bounds;
     const room = assembly.room ?? assembly.bounds;
     const x0 = Math.min(min[0], room.min[0]) * MM - MARGIN;
     const x1 = Math.max(max[0], room.max[0]) * MM + MARGIN;
+    if (wall) {
+      // la pared va donde la pone el ambiente: en el fondo de lo que tiene que entrar
+      const y1 = Math.max(max[1], room.max[1]) * MM + MARGIN;
+      return { x: (x0 + x1) / 2, z: y1 / 2, w: x1 - x0, d: y1, at: room.min[2] * MM };
+    }
     const z0 = Math.min(min[2], room.min[2]) * MM - MARGIN;
     const z1 = Math.max(max[2], room.max[2]) * MM + MARGIN;
-    return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 };
-  }, [assembly]);
+    return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, at: 0 };
+  }, [assembly, wall]);
 
   // lo que no hace sombra de apoyo: el ambiente, los trucos de luz, el vidrio
   const hide = useMemo(
@@ -155,6 +225,7 @@ export function Grounding({ assembly, hq, strength }: Props) {
   );
 
   const state = useRef({ last: 0, frame: 0, seen: 0, settle: 0 });
+  const mesh = useRef<THREE.Mesh>(null);
   // cualquier cambio de la escena (una medida, abrir, despiezar) la deja activa un rato
   useEffect(() => {
     state.current.last = performance.now();
@@ -174,7 +245,12 @@ export function Grounding({ assembly, hq, strength }: Props) {
     const st = state.current;
     st.frame++;
     // en la vista explotada las piezas vuelan: la sombra de apoyo se afloja
-    kit.shadow.opacity = strength * (1 - 0.6 * anim.explode.v);
+    // la de la pared va con la pared del estudio: con piso, la pared de verdad hace su sombra
+    const on = wall ? anim.wall.v * (1 - anim.floor.v) : 1;
+    kit.shadow.uniforms.opacity.value = strength * on * (1 - 0.6 * anim.explode.v);
+    if (mesh.current) mesh.current.visible = on > 0.01;
+    // sin pared no se gasta un dibujo
+    if (on < 0.01) return;
     // algo se movió desde el cuadro anterior (una pieza que llega, una medida): se cuenta en
     // cuadros y no en tiempo, así en un equipo lento la sombra no queda a mitad de camino
     if (anim.activeAt !== st.seen) {
@@ -203,7 +279,7 @@ export function Grounding({ assembly, hq, strength }: Props) {
     gl.shadowMap.autoUpdate = false;
     gl.shadowMap.needsUpdate = false;
     gl.autoClear = true;
-    gl.setClearColor(0xffffff, 0);
+    gl.setClearColor(0x000000, 0);
     try {
       gl.setRenderTarget(kit.a);
       gl.render(scene, camera);
@@ -217,17 +293,23 @@ export function Grounding({ assembly, hq, strength }: Props) {
     }
 
     const u = kit.blur.uniforms;
-    for (let i = 0; i < BLUR.length; i++) {
-      u.map.value = kit.a.texture;
-      u.edge.value = 0;
-      u.stride.value.set(BLUR[i] / box.w, 0);
-      gl.setRenderTarget(kit.b);
+    const pass = (from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget, x: number, y: number) => {
+      u.map.value = from.texture;
+      u.stride.value.set(x / box.w, y / box.d);
+      gl.setRenderTarget(to);
       kit.quad.render(gl);
-      u.map.value = kit.b.texture;
-      u.edge.value = i === BLUR.length - 1 ? 0.08 : 0;
-      u.stride.value.set(0, BLUR[i] / box.d);
-      gl.setRenderTarget(kit.a);
-      kit.quad.render(gl);
+    };
+    // el contacto: queda en `a`
+    for (const r of BLUR_CORE) {
+      pass(kit.a, kit.b, r, 0);
+      pass(kit.b, kit.a, 0, r);
+    }
+    // la penumbra: del contacto pasa al mapa chico y se abre ahí; queda en `d`
+    let from = kit.a;
+    for (const r of BLUR_WIDE) {
+      pass(from, kit.c, r, 0);
+      pass(kit.c, kit.d, 0, r);
+      from = kit.d;
     }
 
     gl.setRenderTarget(target);
@@ -235,6 +317,15 @@ export function Grounding({ assembly, hq, strength }: Props) {
     gl.autoClear = autoClear;
   });
 
+  if (wall)
+    return (
+      <group userData={{ fake: true }}>
+        <primitive object={camera} position={[box.x, box.z, box.at - DROP]} />
+        <mesh position={[box.x, box.z, box.at + 0.0012]} scale={[box.w, box.d, 1]} ref={mesh} material={kit.shadow} visible={false} renderOrder={1} raycast={() => null}>
+          <planeGeometry args={[1, 1]} />
+        </mesh>
+      </group>
+    );
   return (
     <group userData={{ fake: true }}>
       <primitive object={camera} position={[box.x, -DROP, box.z]} />
