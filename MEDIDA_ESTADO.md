@@ -312,6 +312,48 @@ golpe. Verificado cuadro a cuadro en una grabación del cambio.
 Quedaron 142 pruebas. Los planos se volvieron a mirar con cuatro hojas de 60 cm
 (blanca, espejo, nogal, blanca), cajones, bandejas y luz, a 1440 y 390 px.
 
+### El mueble no desaparece, fondo liso y más realismo (24/11/2026)
+
+Pedido a partir de un video del dueño: al cambiar el ancho del placard, el
+mueble se iba de cuadro, desaparecía y se volvía a armar desde cero, con
+sombras sueltas en la pared.
+
+- **Causa principal:** el visor se duerme cuando nada se mueve y, al
+  despertarse, three vuelve su reloj a cero. Cada pieza calculaba su entrada
+  con ese reloj: al despertar creía que todavía no le tocaba aparecer, se
+  achicaba hasta desaparecer y se volvía a armar. En calidad baja (la que el
+  sitio elige solo en equipos lentos) pasaba a los pocos segundos de cargar,
+  sin tocar nada. Ahora las piezas usan el reloj de la página.
+- Lo que aparece por un cambio crece en su lugar enseguida; solo el armado de
+  entrada llega volando, y mientras vuela no hace sombra. El recentrado y el
+  corrimiento de paredes mantienen despierto el visor. Al sacar piezas se
+  recalculan las sombras.
+- **Verificado:** con el reloj de la página bajo control, el placard cargado
+  en calidad baja queda entero 14 s seguidos (antes se desarmaba a los 6 s), y
+  arrastrando el ancho de 240 a 70 y a 360 cm el mueble ocupa al menos un
+  cuarto del visor en los 139 cuadros.
+- **Fondo liso por defecto**, con "Con piso" y "Piso y paredes" a elección en
+  "Tu ambiente". Lo que va colgado (mueble de TV flotante o con la tele en la
+  pared, mesa de luz colgada) muestra solo una pared lisa que se funde con el
+  fondo, sin zócalo.
+- **Estudio:** el fondo liso es un estudio continuo en gris cálido, con sombra
+  de contacto en dos escalas bajo cada pata y zócalo, la sombra de la luz
+  principal (que ahora entra del lado opuesto a la cámara, para dar volumen) y
+  la foto HDR del estudio girada para los reflejos.
+- **Texturas:** chapas desde las fotos de 2k de Poly Haven (veta a 1 px/mm),
+  telas a 1024 px con su relieve, poro fino calculado para las melaminas,
+  metal cepillado para tiradores y patas, anisotropía 16 en escritorio. La
+  carpeta de texturas pasó de 2,2 a 3,3 MB.
+- **Celular:** los muebles anchos (TV, cama) quedaban cortados a los costados
+  con el encuadre cercano; ya pasaba antes. Ahora la cámara asegura el ancho.
+
+Hecho por dos agentes en paralelo (estudio y texturas) y unido acá. 146
+pruebas, tipos, lint y build; capturas de las siete familias en fondo liso,
+con piso y en habitación, a 1440 y 390 px, sin desborde horizontal ni errores
+de página. Sin verificar en una placa de video real: la fluidez, el modo
+Realismo (trazado de rayos) con los mapas nuevos y el costo de memoria de
+video (el relieve del roble a 2048 son unos 21 MB cuando se usa roble).
+
 ## Hecho pero sin poder verificarlo en producción
 
 - **Acceso por email.** En producción no hay proveedor de email configurado:

@@ -420,6 +420,12 @@ function CameraRig({ assembly, view, intro, sway, framing, minRadius }: { assemb
     // margen para la barra de arriba y la de abajo del visor
     let dist = (radius / Math.sin(fov / 2)) * 1.1 * framing;
     dist *= aspectReach(aspect);
+    // que entre a lo ancho: en un celular parado, el encuadre cercano dejaba un mueble de TV o
+    // una cama cortados a los costados. Se mira el ancho de frente (y la profundidad de costado)
+    const hfov = 2 * Math.atan(Math.tan(fov / 2) * aspect);
+    const across = Math.max(Math.abs(dir.x), Math.abs(dir.z)) > 0 ? (Math.abs(dir.x) * dims[2] + Math.abs(dir.z) * dims[0]) / Math.hypot(dir.x, dir.z) : dims[0];
+    const wide = ((0.5 * Math.max(across, dims[0] * 0.85) * MM) / Math.tan(hfov / 2)) * 1.12 + 0.5 * Math.min(dims[0], dims[2]) * MM;
+    dist = Math.max(dist, wide);
     const target = new THREE.Vector3(0, dims[1] * 0.46 * MM, 0);
     return { pos: target.clone().addScaledVector(dir.clone().normalize(), dist), target };
   };
