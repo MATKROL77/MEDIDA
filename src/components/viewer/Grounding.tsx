@@ -39,7 +39,7 @@ const MARGIN = 0.95;
 /** la cámara va apenas bajo el piso: lo que apoya justo en el piso no queda cortado */
 const DROP = 0.01;
 /** el desenfoque del contacto, en metros: corto, para que la línea bajo cada pata quede marcada */
-const BLUR_CORE = [0.006, 0.012];
+const BLUR_CORE = [0.006, 0.014];
 /** el de la penumbra, en metros, sobre el mapa de la mitad: amplia y sin bordes */
 const BLUR_WIDE = [0.05, 0.1];
 /**
@@ -109,7 +109,9 @@ varying vec2 vPlane;
 void main() {
   // detrás de la pared del estudio no hay piso: la sombra no pasa al otro lado
   if (vPlane.y > clipV) discard;
-  float c = texture2D(core, vUv).r * weights.x;
+  // el contacto se refuerza: bajo una pata fina el desenfoque lo diluye, y es justo lo que
+  // tiene que quedar oscuro
+  float c = (1.0 - pow(1.0 - texture2D(core, vUv).r, 4.0)) * weights.x;
   float w = texture2D(wide, vUv).a * weights.y;
   vec2 border = smoothstep(vec2(0.0), vec2(0.1), min(vUv, 1.0 - vUv));
   float a = (1.0 - (1.0 - c) * (1.0 - w)) * border.x * border.y * opacity;

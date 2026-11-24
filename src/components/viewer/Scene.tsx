@@ -664,7 +664,7 @@ function Wardrobe({ props, kit, hq }: { props: ViewerProps; kit: MaterialKit; hq
         tone={props.backdrop ?? STUDIO_BACKDROP}
       />
       {/* sombra de apoyo: lo que hace que el mueble pise el piso en vez de flotar */}
-      <Grounding assembly={props.assembly} hq={hq} strength={props.environment.mode === "studio" ? 0.85 : 0.7} />
+      <Grounding assembly={props.assembly} hq={hq} strength={props.environment.mode === "studio" ? 1 : 0.7} />
       {/* lo colgado, sobre fondo liso: la misma sombra en la pared que lo sostiene */}
       {needsWall(props.assembly) && <Grounding assembly={props.assembly} hq={hq} strength={1} plane="wall" />}
       {props.assembly.runs.map((run) => (
@@ -920,7 +920,7 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
       </Suspense>
       <KeyLight span={span} shape={props.config.shape} rich={!!props.confine} />
       {/* sombras de borde difuso, que se abren con la distancia, como bajo el softbox grande de un estudio */}
-      <SoftShadows size={40} samples={8} focus={0.55} />
+      <SoftShadows size={25} samples={8} focus={0.55} />
       <Wardrobe props={props} kit={kit} hq={props.hq} />
       <ViewZoom zoom={props.zoom} />
       <ShadowGate />
