@@ -12,7 +12,7 @@ import * as THREE from "three";
 
 import { materialById } from "@/lib/catalog";
 
-import { dressWith, photoColor, type PhotoId } from "./photo";
+import { dressWith, photoColor, photoTile, type PhotoId } from "./photo";
 
 /**
  * Con suavizado de bordes (MSAA), un triángulo más fino que un píxel se sombrea
@@ -37,6 +37,21 @@ const WHITE = new THREE.Color("#ffffff");
  */
 const VENEER_FINISH = { roughness: 0.86, clearcoat: 0.22, clearcoatRoughness: 0.42, relief: 0.9 };
 /**
+ * Cuánto se hunde el poro en cada chapa. El mapa ahora tiene dos píxeles por
+ * milímetro: el nogal, de veta cerrada y fina, con todo el relieve se leía
+ * rayado como un cepillado; el roble, de poro abierto, lo lleva entero.
+ */
+const VENEER_RELIEF: Partial<Record<PhotoId, number>> = { nogal: 0.55, roble: 0.9 };
+/**
+ * La melamina lisa: el papel impregnado lleva un poro de menos de un milímetro
+ * (calculado en scripts/textures.mjs) que de cerca corta el reflejo, y un
+ * brillo que varía apenas de punta a punta. El mapa de rugosidad promedia 0,8:
+ * la rugosidad del material se divide por eso para que quede en la de siempre.
+ */
+const MELAMINE = { roughness: 0.56 / 0.8, relief: 0.12 };
+/** los metales cepillados y el hierro pintado: la rugosidad pedida, dividida por el promedio del mapa */
+const ROUGH_MAP_MEAN = 0.8;
+/**
  * La trama de las telas es una foto en gris con promedio 205 (ver
  * scripts/textures.mjs): multiplica el color y lo oscurece. Esta ganancia lo
  * compensa para que el tapizado quede del color de su muestra.
@@ -47,10 +62,11 @@ const DETAIL_GAIN = 1 / Math.pow(205 / 255, 2.2);
  * (sheen) es el pelo de la fibra que aclara los bordes y las curvas: poco en
  * un lino, que es seco; mucho en la pana, que es puro pelo.
  */
-const WEAVE_LOOK: Record<string, { normal: number; sheen: number; sheenRoughness: number; lift: number }> = {
-  lino: { normal: 1.1, sheen: 0.28, sheenRoughness: 0.6, lift: 0.15 },
-  pana: { normal: 0.8, sheen: 0.9, sheenRoughness: 0.34, lift: 0.35 },
-  boucle: { normal: 1.6, sheen: 0.4, sheenRoughness: 0.75, lift: 0.2 },
+const WEAVE_LOOK: Record<string, { normal: number; sheen: number; sheenRoughness: number; lift: number; mottle: number }> = {
+  lino: { normal: 1.1, sheen: 0.28, sheenRoughness: 0.6, lift: 0.15, mottle: 0.025 },
+  // la pana se aplasta y se peina distinto en cada lugar: manchas de tono más marcadas
+  pana: { normal: 0.8, sheen: 0.9, sheenRoughness: 0.34, lift: 0.35, mottle: 0.08 },
+  boucle: { normal: 1.15, sheen: 0.5, sheenRoughness: 0.75, lift: 0.25, mottle: 0.03 },
 };
 /** la trama de cada tipo de tela */
 const WEAVES: Record<string, PhotoId> = { lino: "tela-lino", pana: "tela-pana", boucle: "tela-boucle", cuero: "tela-cuero" };
@@ -341,6 +357,78 @@ function ledLens() {
   return m;
 }
 
+/**
+ * Una tela o un cuero de verdad nunca son de un color parejo: el pelo se
+ * aplasta, el teñido varía, el cuero tiene zonas más gastadas. Encima de la
+ * trama (que se repite cada 30 cm) va una variación suave de tono y de brillo
+ * en manchas de unos 20 cm, calculada en el sombreador: no pesa nada y no se
+ * repite. `amount`: cuánto cambia el tono (0,03 = ±3 %); `rough`: la
+ * rugosidad. `cell`: el tamaño de las manchas, en metros.
+ */
+function mottled<T extends THREE.MeshStandardMaterial>(material: T, id: PhotoId, opts: { amount: number; rough?: number; cell?: number }): T {
+  const tile = photoTile(id);
+  const uniforms = {
+    uMottle: { value: opts.amount },
+    uMottleRough: { value: opts.rough ?? 0 },
+    // las coordenadas del mapa van en vueltas de la foto: se pasan a manchas
+    uMottleScale: { value: tile / (opts.cell ?? 0.2) },
+  };
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+uniform float uMottle;
+uniform float uMottleRough;
+uniform float uMottleScale;
+float mdHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float mdNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mdHash(i), mdHash(i + vec2(1.0, 0.0)), f.x), mix(mdHash(i + vec2(0.0, 1.0)), mdHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float mdMottle = 0.0;`,
+      )
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+#ifdef USE_MAP
+  {
+    vec2 q = vMapUv * uMottleScale;
+    mdMottle = (mdNoise(q) * 0.65 + mdNoise(q * 2.7 + 17.0) * 0.35 - 0.5) * 2.0;
+    diffuseColor.rgb *= 1.0 + uMottle * mdMottle;
+  }
+#endif`,
+      )
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor * (1.0 + uMottleRough * mdMottle), 0.0, 1.0);");
+  };
+  material.customProgramCacheKey = () => "medida-mottled";
+  return material;
+}
+
+/**
+ * Un material transparente de three.js multiplica todo por su opacidad, el
+ * reflejo también: un vidrio al 42 % reflejaba la mitad de lo que refleja uno
+ * de verdad y casi no se veía (los tiradores de una puerta de vidrio parecían
+ * flotar). Acá el reflejo se divide por la opacidad antes de mezclarse, así
+ * queda entero: el tono fumé deja ver lo de atrás y el reflejo dice que hay
+ * vidrio, más fuerte de costado, como en una foto. Como el espejo, refleja una
+ * habitación clara (ver roomReflection): la foto del estudio es oscura fuera
+ * de sus paneles y un vidrio de frente no devolvía nada.
+ */
+function glassy<T extends THREE.MeshStandardMaterial>(material: T): T {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "outgoingLight += totalSpecular * ( 1.0 / max( diffuseColor.a, 0.05 ) - 1.0 );\n#include <opaque_fragment>",
+    );
+  };
+  material.customProgramCacheKey = () => "medida-glass";
+  return material;
+}
+
 /** vidrio fumé: deja ver el interior y las luces, pero se nota que hay vidrio */
 export const GLASS_OPACITY = 0.42;
 
@@ -385,15 +473,17 @@ export function createKit(bodyId: string, doorId: string, fabric = "#cdbfa9", we
     });
     // chapa de verdad, proyectada según la medida de cada pieza. La foto ya viene en su tono
     // (scripts/textures.mjs): no se tiñe, que es lo que la dejaba anaranjada
-    return photo ? dressWith(material, photo, { tint: WHITE, roughness: VENEER_FINISH.roughness, normalScale: VENEER_FINISH.relief }) : material;
+    if (photo) return dressWith(material, photo, { tint: WHITE, roughness: VENEER_FINISH.roughness, normalScale: VENEER_RELIEF[photo] ?? VENEER_FINISH.relief });
+    // la melamina lisa, con su poro fino y su brillo apenas desparejo
+    return m.grain ? material : dressWith(material, "melamina", { roughness: MELAMINE.roughness, normalScale: MELAMINE.relief });
   };
   const kit = {
     /** qué terminación va en los frentes: las piezas que la nombran la usan aunque no sean un frente */
     doorId,
     /** tapizado: mate, sin brillo, con un tejido apenas marcado; el cuero, semimate con su graneado */
     fabric: weave === "cuero" ? leather(fabric) : upholstery(fabric, weave),
-    /** hierro pintado de negro: marcos y patas */
-    iron: new THREE.MeshStandardMaterial({ color: "#1d1c1b", metalness: 0.55, roughness: 0.48, envMapIntensity: 0.8 }),
+    /** hierro pintado de negro (pintura en polvo, con su piel de naranja fina): marcos y patas */
+    iron: dressWith(new THREE.MeshStandardMaterial({ color: "#1d1c1b", metalness: 0.55, roughness: 0.48, envMapIntensity: 0.8 }), "melamina", { roughness: 0.48 / ROUGH_MAP_MEAN, normalScale: 0.45 }),
     body: { v: surface(bodyId, "v"), u: surface(bodyId, "u") },
     door: { v: surface(doorId, "v", true, "door"), u: surface(doorId, "u", true, "door") },
     /** hojas con una terminación distinta a la del resto de los frentes */
@@ -401,18 +491,20 @@ export function createKit(bodyId: string, doorId: string, fabric = "#cdbfa9", we
     /** frentes de cajón con el color del cuerpo (van detrás de las puertas) */
     bodyFront: { v: surface(bodyId, "v", true, "front"), u: surface(bodyId, "u", true, "front") },
     back: backing(bodyId),
-    metal: new THREE.MeshStandardMaterial({ color: "#c9ccd0", metalness: 1, roughness: 0.32 }),
-    handle: new THREE.MeshStandardMaterial({ color: "#2a2a2a", metalness: 0.75, roughness: 0.28, transparent: true }),
+    // aluminio cepillado: las rayas finas a lo largo de la pieza estiran el reflejo
+    metal: dressWith(new THREE.MeshStandardMaterial({ color: "#c9ccd0", metalness: 1, roughness: 0.32 }), "metal-cepillado", { roughness: 0.32 / ROUGH_MAP_MEAN, normalScale: 0.6 }),
+    // tirador de aluminio anodizado negro, también cepillado
+    handle: dressWith(new THREE.MeshStandardMaterial({ color: "#2a2a2a", metalness: 0.75, roughness: 0.28, transparent: true }), "metal-cepillado", { roughness: 0.3 / ROUGH_MAP_MEAN, normalScale: 0.45 }),
     groove: new THREE.MeshStandardMaterial({ color: "#191714", roughness: 0.9, transparent: true }),
     // el espejo devuelve una habitación clara (ver roomReflection), apenas azulado como el vidrio plateado
     mirror: new THREE.MeshStandardMaterial({ color: "#eef2f3", metalness: 1, roughness: 0.03, envMap: roomReflection(), envMapIntensity: 0.95, transparent: true }),
     // el vidrio no escribe profundidad: si no, según desde dónde se mire tapa lo que está
     // detrás y es transparente (las patas de una mesa, que toman el material de los frentes)
-    glass: Object.assign(new THREE.MeshStandardMaterial({ color: "#3a4246", metalness: 0.2, roughness: 0.05, transparent: true, opacity: GLASS_OPACITY, envMapIntensity: 1.2, depthWrite: false }), {
+    glass: Object.assign(glassy(new THREE.MeshStandardMaterial({ color: "#3a4246", metalness: 0, roughness: 0.03, transparent: true, opacity: GLASS_OPACITY, envMap: roomReflection(), envMapIntensity: 1.1, depthWrite: false })), {
       // el vidrio no oscurece el piso que tiene debajo
       userData: { noContact: true },
     }),
-    frame: new THREE.MeshStandardMaterial({ color: "#b8bcc1", metalness: 1, roughness: 0.3, transparent: true }),
+    frame: dressWith(new THREE.MeshStandardMaterial({ color: "#b8bcc1", metalness: 1, roughness: 0.3, transparent: true }), "metal-cepillado", { roughness: 0.3 / ROUGH_MAP_MEAN, normalScale: 0.5 }),
     led: ledLens(),
   };
   return kit;
@@ -434,7 +526,8 @@ function backing(bodyId: string) {
     roughness: 0.78,
     envMapIntensity: 0.7,
   });
-  return photo ? dressWith(material, photo, { tint: new THREE.Color(shade, shade, shade), roughness: 1.3, normalScale: 0.5 }) : material;
+  if (photo) return dressWith(material, photo, { tint: new THREE.Color(shade, shade, shade), roughness: 1.3, normalScale: 0.5 });
+  return drawn ? material : dressWith(material, "melamina", { roughness: 0.78 / ROUGH_MAP_MEAN, normalScale: MELAMINE.relief * 0.7 });
 }
 
 /**
@@ -444,7 +537,8 @@ function backing(bodyId: string) {
  */
 function upholstery(color: string, weave: string) {
   const look = WEAVE_LOOK[weave] ?? WEAVE_LOOK.lino;
-  return dressWith(
+  const id = WEAVES[weave] ?? "tela-lino";
+  const material = mottled(
     new THREE.MeshPhysicalMaterial({
       color,
       roughness: 0.95,
@@ -454,14 +548,15 @@ function upholstery(color: string, weave: string) {
       sheenRoughness: look.sheenRoughness,
       sheenColor: new THREE.Color(color).lerp(new THREE.Color("#ffffff"), look.lift),
     }),
-    WEAVES[weave] ?? "tela-lino",
-    { normalScale: look.normal, roughness: 1, tint: new THREE.Color(color).multiplyScalar(DETAIL_GAIN) },
+    id,
+    { amount: look.mottle },
   );
+  return dressWith(material, id, { normalScale: look.normal, roughness: 1, tint: new THREE.Color(color).multiplyScalar(DETAIL_GAIN) });
 }
 
-/** cuero de tapicería: poro, pliegues y un brillo apagado que se abre en las curvas */
+/** cuero de tapicería: poro, pliegues y un brillo apagado que se abre en las curvas; más gastado en algunas zonas */
 function leather(color: string) {
-  return dressWith(
+  const material = mottled(
     new THREE.MeshPhysicalMaterial({
       color,
       roughness: 0.55,
@@ -471,8 +566,9 @@ function leather(color: string) {
       clearcoatRoughness: 0.4,
     }),
     "tela-cuero",
-    { normalScale: 1.25, roughness: 0.6, tint: new THREE.Color(color).multiplyScalar(DETAIL_GAIN) },
+    { amount: 0.05, rough: 0.18, cell: 0.25 },
   );
+  return dressWith(material, "tela-cuero", { normalScale: 1.25, roughness: 0.6, tint: new THREE.Color(color).multiplyScalar(DETAIL_GAIN) });
 }
 
 /** materiales de frente: los que se vuelven translúcidos con rayos X */

@@ -226,7 +226,20 @@ tiempo. Está en `useScrollShrink` (`src/components/controls.tsx`).
   `src/components/viewer/textures.json`. Cada pieza lleva coordenadas de
   textura en metros (`meterUvs` en `photo.ts`) con la veta a lo largo de su
   lado más largo: nada se estira al cambiar una medida. Créditos en
-  `public/tex/CREDITOS.md`.
+  `public/tex/CREDITOS.md`. Las chapas y las telas de tapicería se preparan
+  desde las fotos de 2k: la placa de chapa queda a un píxel por milímetro con
+  la veta nítida (el poro del roble, a dos) y la trama de las telas, a un
+  cuarto de milímetro. Todas se filtran con anisotropía 16 (8 en un teléfono;
+  three.js la recorta a lo que da la placa de video).
+- **Lo que no tiene foto** (`src/lib/noise.ts`, con sus pruebas): la melamina
+  lisa lleva un poro de ~1,5 mm en el relieve y un brillo que varía apenas en
+  manchas de decenas de centímetros, sin tocar su color; el aluminio de
+  tiradores, perfiles y barrales, un cepillado fino a lo largo de la pieza; el
+  hierro pintado, la piel de naranja de la pintura en polvo. Las telas y el
+  cuero llevan además una variación suave de tono (y de brillo, el cuero)
+  calculada en el sombreador (`mottled` en `materials.ts`): no pesa y no se
+  repite con la trama. El vidrio conserva su reflejo entero aunque sea
+  transparente (`glassy`) y refleja una habitación clara, como el espejo.
 - **Madera sin repetición** (`src/lib/texture-layout.ts`, con sus pruebas): una
   foto de chapa cubre 1 m y repetida en una puerta de 2,4 m se le ve el mismo
   dibujo cada metro. Al prepararla se arma una placa de 2 m como se arma una
@@ -244,7 +257,9 @@ tiempo. Está en `useScrollShrink` (`src/components/controls.tsx`).
   relieve y el brillo rasante de la fibra (sheen). Van a escala real y con la
   trama apenas marcada: a la distancia de un catálogo un lino es casi liso y
   la trama se adivina; agrandada y contrastada se ve gruesa y ruidosa. El
-  bouclé es de rulo cerrado, el cuero lleva su graneado y un brillo apagado.
+  bouclé es de rulo cerrado (la foto, de un peluche de rulo de un centímetro,
+  va achicada a los 4 a 6 mm del bouclé de tapicería), el cuero lleva su
+  graneado y un brillo apagado.
 - **Espejo**: en el 3D rápido los reflejos salen de la foto de un estudio
   fotográfico, que es oscuro fuera de sus paneles de luz: un espejo de
   placard se veía negro. Ahora devuelve una habitación clara pintada, fuera

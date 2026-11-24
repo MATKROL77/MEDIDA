@@ -1,6 +1,7 @@
 # Texturas
 
-Todas son de [Poly Haven](https://polyhaven.com), con licencia CC0 (dominio público).
+Las fotográficas son de [Poly Haven](https://polyhaven.com), con licencia CC0 (dominio público).
+Las que dicen «calculada» no salen de una foto: las arma el script con ruido.
 Las genera `scripts/textures.mjs`.
 
 | Uso | Textura | Autor |
@@ -18,6 +19,8 @@ Las genera `scripts/textures.mjs`.
 | tela-lana | [Poly Wool Herringbone](https://polyhaven.com/a/poly_wool_herringbone) | colormass, Rico Cilliers |
 | tela-cuero | [Brown Leather](https://polyhaven.com/a/brown_leather) | Rob Tuytel |
 | piedra | [Marble 01](https://polyhaven.com/a/marble_01) | Rob Tuytel |
+| melamina | Calculada por `scripts/textures.mjs` (ruido, sin foto) | MEDIDA |
+| metal-cepillado | Calculada por `scripts/textures.mjs` (ruido, sin foto) | MEDIDA |
 
 ## Además
 

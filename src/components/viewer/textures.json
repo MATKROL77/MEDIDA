@@ -183,5 +183,29 @@
       157,
       122
     ]
+  },
+  "melamina": {
+    "size": [
+      0.125,
+      0.125
+    ],
+    "rough": [
+      1,
+      1
+    ],
+    "maps": [
+      "normal",
+      "roughness"
+    ]
+  },
+  "metal-cepillado": {
+    "size": [
+      0.08,
+      0.08
+    ],
+    "maps": [
+      "normal",
+      "roughness"
+    ]
   }
 }
