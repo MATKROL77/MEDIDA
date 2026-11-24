@@ -57,7 +57,7 @@ const cache = path.resolve(process.argv[2] ?? path.join(tmpdir(), "medida-tex"))
  */
 const SETS = [
   // nogal: chapa de veta derecha con sus vetas oscuras; marrón apagado, no anaranjado
-  { id: "nogal", slug: "black_walnut_veneer_01", use: "veneer", res: "2k", turn: true, seed: 11, leaves: [0.12, 0.26], leafTone: 0.05, streak: 0.07, tone: { color: "#7a5c46", contrast: 1.25, saturation: 0.8 } },
+  { id: "nogal", slug: "black_walnut_veneer_01", use: "veneer", res: "2k", norSide: 1024, turn: true, seed: 11, leaves: [0.12, 0.26], leafTone: 0.06, streak: 0.07, tone: { color: "#7a5c46", contrast: 1.12, saturation: 0.8 } },
   // roble: corte al cuarto, veta fina y pareja; el tono de un roble natural sin teñir
   { id: "roble", slug: "oak_veneer_04", use: "veneer", res: "2k", turn: true, seed: 23, leaves: [0.11, 0.24], leafTone: 0.02, streak: 0.035, tone: { color: "#c9a67e", contrast: 1.5, saturation: 0.85 } },
   // roble claro en tablas anchas, al aceite: el piso acompaña, el protagonista es el mueble
@@ -72,7 +72,9 @@ const SETS = [
   // tapizado a la distancia de un catálogo es casi liso: la trama se adivina, no se cuenta
   // de cerca una tela se mira a centímetros: la foto de 2k, llevada a 1024 px (un cuarto de
   // milímetro por píxel), alcanza para contar los hilos del lino y los rulos del bouclé
-  { id: "tela-lino", slug: "rough_linen", use: "detail", res: "2k", contrast: 12 },
+  // (con la foto de 2k el hilo fino se lleva parte del contraste: el lino pide más para que
+  // sus hebras gruesas se sigan leyendo)
+  { id: "tela-lino", slug: "rough_linen", use: "detail", res: "2k", contrast: 17 },
   { id: "tela-pana", slug: "velour_velvet", use: "detail", res: "2k", contrast: 9 },
   // bouclé de rulo cerrado, del que se usa en tapicería (el 3D lo achica: ver photo.ts)
   { id: "tela-boucle", slug: "curly_teddy_natural", use: "detail", res: "2k", contrast: 16 },
@@ -496,8 +498,9 @@ for (const set of SETS) {
     // el relieve sale de la foto misma: el poro y la veta oscura van hundidos, como en una
     // chapa de verdad o en una melamina de poro sincronizado. (El mapa de normales que trae
     // la foto es casi plano: comprimido para la web no queda nada.)
-    // el poro, a dos píxeles por milímetro: es lo que se ve al acercarse a una puerta
-    await webp(seamless(reliefFrom(set.turn ? turned(photo, false) : photo, set.pore ?? 1, side / SOURCE), true, true), side, set.norQuality ?? 70).toFile(file("-nor"));
+    // el poro, a dos píxeles por milímetro: es lo que se ve al acercarse a una puerta (el nogal,
+    // de poro cerrado y con poco relieve, se queda en uno: no se nota y pesa la mitad)
+    await webp(seamless(reliefFrom(set.turn ? turned(photo, false) : photo, set.pore ?? 1, side / SOURCE), true, true), set.norSide ?? side, 70).toFile(file("-nor"));
     entry.maps.push("normal");
     if (src.rough) {
       const rough = await raw(src.rough, 512);
@@ -549,7 +552,7 @@ for (const set of SETS) {
     // elegido sin oscurecerlo
     const { data, info } = await sharp(src.diff).resize(set.res ? DETAIL : 512).toColourspace("b-w").raw().toBuffer({ resolveWithObject: true });
     await sharp(normalized(Float32Array.from(data), set.contrast), { raw: { width: info.width, height: info.height, channels: 1 } })
-      .webp({ quality: 82 })
+      .webp({ quality: set.res ? 76 : 82 })
       .toFile(file(""));
     entry.maps.push("color");
   }

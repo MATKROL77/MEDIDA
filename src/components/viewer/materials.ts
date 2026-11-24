@@ -48,7 +48,7 @@ const VENEER_RELIEF: Partial<Record<PhotoId, number>> = { nogal: 0.55, roble: 0.
  * brillo que varía apenas de punta a punta. El mapa de rugosidad promedia 0,8:
  * la rugosidad del material se divide por eso para que quede en la de siempre.
  */
-const MELAMINE = { roughness: 0.56 / 0.8, relief: 0.22 };
+const MELAMINE = { roughness: 0.56 / 0.8, relief: 0.12 };
 /** los metales cepillados y el hierro pintado: la rugosidad pedida, dividida por el promedio del mapa */
 const ROUGH_MAP_MEAN = 0.8;
 /**
@@ -66,7 +66,7 @@ const WEAVE_LOOK: Record<string, { normal: number; sheen: number; sheenRoughness
   lino: { normal: 1.1, sheen: 0.28, sheenRoughness: 0.6, lift: 0.15, mottle: 0.025 },
   // la pana se aplasta y se peina distinto en cada lugar: manchas de tono más marcadas
   pana: { normal: 0.8, sheen: 0.9, sheenRoughness: 0.34, lift: 0.35, mottle: 0.08 },
-  boucle: { normal: 1.3, sheen: 0.4, sheenRoughness: 0.75, lift: 0.2, mottle: 0.03 },
+  boucle: { normal: 1.15, sheen: 0.5, sheenRoughness: 0.75, lift: 0.25, mottle: 0.03 },
 };
 /** la trama de cada tipo de tela */
 const WEAVES: Record<string, PhotoId> = { lino: "tela-lino", pana: "tela-pana", boucle: "tela-boucle", cuero: "tela-cuero" };
@@ -408,6 +408,27 @@ float mdMottle = 0.0;`,
   return material;
 }
 
+/**
+ * Un material transparente de three.js multiplica todo por su opacidad, el
+ * reflejo también: un vidrio al 42 % reflejaba la mitad de lo que refleja uno
+ * de verdad y casi no se veía (los tiradores de una puerta de vidrio parecían
+ * flotar). Acá el reflejo se divide por la opacidad antes de mezclarse, así
+ * queda entero: el tono fumé deja ver lo de atrás y el reflejo dice que hay
+ * vidrio, más fuerte de costado, como en una foto. Como el espejo, refleja una
+ * habitación clara (ver roomReflection): la foto del estudio es oscura fuera
+ * de sus paneles y un vidrio de frente no devolvía nada.
+ */
+function glassy<T extends THREE.MeshStandardMaterial>(material: T): T {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "outgoingLight += totalSpecular * ( 1.0 / max( diffuseColor.a, 0.05 ) - 1.0 );\n#include <opaque_fragment>",
+    );
+  };
+  material.customProgramCacheKey = () => "medida-glass";
+  return material;
+}
+
 /** vidrio fumé: deja ver el interior y las luces, pero se nota que hay vidrio */
 export const GLASS_OPACITY = 0.42;
 
@@ -479,7 +500,7 @@ export function createKit(bodyId: string, doorId: string, fabric = "#cdbfa9", we
     mirror: new THREE.MeshStandardMaterial({ color: "#eef2f3", metalness: 1, roughness: 0.03, envMap: roomReflection(), envMapIntensity: 0.95, transparent: true }),
     // el vidrio no escribe profundidad: si no, según desde dónde se mire tapa lo que está
     // detrás y es transparente (las patas de una mesa, que toman el material de los frentes)
-    glass: Object.assign(new THREE.MeshStandardMaterial({ color: "#3a4246", metalness: 0.2, roughness: 0.05, transparent: true, opacity: GLASS_OPACITY, envMapIntensity: 1.2, depthWrite: false }), {
+    glass: Object.assign(glassy(new THREE.MeshStandardMaterial({ color: "#3a4246", metalness: 0, roughness: 0.03, transparent: true, opacity: GLASS_OPACITY, envMap: roomReflection(), envMapIntensity: 1.1, depthWrite: false })), {
       // el vidrio no oscurece el piso que tiene debajo
       userData: { noContact: true },
     }),
