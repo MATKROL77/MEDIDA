@@ -110,9 +110,10 @@ void main() {
 }`;
 
 /**
- * El estudio es un ciclorama: un piso redondo que se curva y sube en una pared
- * sin esquinas, como el fondo infinito de un estudio de fotografía. No tiene
- * horizonte ni bordes, y el trazado de rayos lo ve igual que el 3D rápido.
+ * Con piso, el fondo es un ciclorama: un piso redondo que se curva y sube en
+ * una pared sin esquinas, como el fondo infinito de un estudio de fotografía.
+ * No tiene horizonte ni bordes, y el trazado de rayos lo ve igual que el 3D
+ * rápido.
  */
 /** hasta dónde el piso es plano; de ahí sube en una curva amplia (un cuarto de elipse) */
 const COVE_FLAT = 6.5;
@@ -249,11 +250,12 @@ function applyFloor(m: THREE.MeshStandardMaterial, look: FloorLook) {
 }
 
 /**
- * El showroom: un piso que se pierde en un fondo parejo, como en una galería.
- * No hay habitación alrededor. Lo que se apoya o se cuelga de una pared (la
- * tele, un placard, una biblioteca, una cama) tiene un tabique detrás, y un
- * segundo si el placard es en L. Lo que va suelto (una mesa, un sillón) se
- * muestra sobre una tarima baja.
+ * El ambiente del mueble. Sobre fondo liso no hay piso ni horizonte: solo la
+ * sombra de la luz principal (y la de apoyo, en `Grounding`) sobre el fondo, y
+ * lo colgado con la pared del estudio detrás. Con piso, un piso con foto que
+ * se pierde en el ciclorama, y lo colgado con su pared de verdad y su zócalo;
+ * con piso y paredes, la habitación (un tabique detrás, y un segundo si el
+ * placard es en L).
  */
 export function Room({ min, max, walls, wall, floor, tone }: Props) {
   const anim = useSceneAnim();

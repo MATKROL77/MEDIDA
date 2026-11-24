@@ -180,8 +180,10 @@ TV flotantes; bibliotecas con estructura de hierro o puertas de vidrio;
 sillones rectos o tipo puff, al piso o con patas. A todas menos el sillón se
 les puede sumar luz LED, que se prende en la escena.
 
-Cada mueble se muestra solo, en el estudio: lo suelto sobre una tarima y lo
-que va contra la pared con un tabique detrás. La decoración (la tele sobre el
+Cada mueble se muestra solo, sobre el fondo liso de un estudio de fotografía;
+lo que va colgado (un mueble de TV flotante o con la tele en la pared, una mesa
+de luz colgada) lleva solo su pared, que se funde en el fondo. Con piso, o con
+piso y paredes, se elige aparte. La decoración (la tele sobre el
 mueble de TV, los libros, una lámpara, la ropa en el placard) se dibuja pero
 no se mide, no se corta ni se cobra, y se saca con el botón de arriba a la
 izquierda. Los sillones se tapizan en lino, pana, bouclé o cuero de
@@ -320,33 +322,50 @@ tiempo. Está en `useScrollShrink` (`src/components/controls.tsx`).
 - **Veta continua**: los frentes vecinos (cajones, puertas) toman la foto de
   la madera desde su posición en el mueble, así la veta sigue de uno a otro
   como si salieran de la misma placa enchapada.
-- **Estudio**: el mueble se muestra en un ciclorama liso, el fondo curvo sin
-  esquinas de un estudio de fotografía, del beige de la página. Lo que se
-  apoya o se cuelga de una pared tiene un tabique detrás, con su zócalo. Se
-  puede elegir un piso con foto (madera, pinotea, cemento, baldosa), que se
-  funde en el fondo; el ambiente arranca con el de madera clara. Cada foto
-  de piso se lleva a su tono al prepararla, corriendo su promedio (`retone`
-  en `src/lib/tone.ts`), no multiplicando su color: la veta queda como es y
-  el piso acompaña sin competir con el mueble. El piso queda quieto bajo la
+- **Estudio** (`Room.tsx`): por defecto, fondo liso, como una foto de
+  catálogo: un gris cálido claro de la familia del beige de la página
+  (`STUDIO_BACKDROP` en `Scene.tsx`), más oscuro que una melamina blanca para
+  que un placard blanco se despegue. No hay piso ni horizonte: el mueble
+  apoya en su sombra de contacto y en la de la luz principal, que se pintan
+  sobre el fondo. Lo colgado tiene una pared del tono del fondo, apenas más
+  oscura, que se funde por los costados y por arriba y baja al piso en una
+  curva corta, como el papel de un estudio: sin zócalo ni bordes. La sombra de
+  la luz principal dobla del piso a esa pared en una sola malla (dos planos
+  pintaban dos veces la fila del rincón y quedaba una raya). Con piso, se
+  elige uno con foto (madera, pinotea, cemento, baldosa) que se funde en un
+  ciclorama, el fondo curvo sin esquinas; lo colgado tiene ahí su pared de
+  verdad, con zócalo, y con piso y paredes, la habitación. Cada foto de piso
+  se lleva a su tono al prepararla, corriendo su promedio (`retone` en
+  `src/lib/tone.ts`), no multiplicando su color: la veta queda como es y el
+  piso acompaña sin competir con el mueble. El piso queda quieto bajo la
   cámara aunque el mueble cambie de medida. La pared es pintura mate, con el
   relieve del revoque apenas marcado.
 - **Luz del 3D rápido** (`KeyLight` y `LIGHT` en `Scene.tsx`): como la de un
-  planificador de muebles. Mucha luz pareja (la foto HDR de un estudio real,
+  estudio de producto. Mucha luz pareja (la foto HDR de un estudio real,
   Studio Small 09, CC0, más un relleno de cielo y piso inclinado hacia el
   frente) para que los blancos se lean blancos y los interiores se vean, y
-  una sola luz directa de costado, como de ventana, que da el volumen y la
-  sombra (mapa de 2048, con penumbra que se abre con la distancia). Una luz
-  directa más se paga en cada píxel del mueble: no hay otra.
+  una sola luz directa, grande y suave, que da el volumen y la sombra (mapa
+  de 2048, con penumbra que se abre con la distancia). Entra de adelante y
+  del lado contrario al de la vista de tres cuartos: el frente queda
+  iluminado, el costado que se ve en una sombra suave y la sombra cae atrás
+  y al costado, donde se ve (en un placard en L, del lado abierto). La foto
+  del estudio va girada para que su fondo blanco grande quede adelante y del
+  lado de esa luz (el brillo largo y parejo de un laqueado o un vidrio); un
+  softbox queda del otro costado de relleno y el otro atrás, de contraluz.
+  Una luz directa más se paga en cada píxel del mueble: no hay otra.
 - **Curva de tonos neutra** (la de Khronos para mostrar productos): los
   colores salen como son y solo se aprietan los brillos. El fondo liso entra
   con la luz justa para salir del color pedido (`neutralInverse` en
   `src/lib/tone.ts`). El modo foto todavía usa la curva de película (ACES).
 - **Sombra de apoyo** (`Grounding.tsx`): una cámara a ras del piso mira el
-  mueble desde abajo y guarda qué tan cerca está cada cosa; eso se desenfoca
-  y se pinta en el piso, oscuro donde el mueble toca y más claro con la
-  altura, sin bordes. Se recalcula solo mientras algo se mueve (mapa de 256
-  px, 128 en calidad liviana). La oclusión de pantalla marca los rincones,
-  corta y suave, sin tapar los nichos.
+  mueble desde abajo y guarda qué tan cerca está cada cosa. Eso se desenfoca
+  dos veces: fino, para la línea oscura justo donde el mueble toca (bajo cada
+  pata, el zócalo o la base), y amplio, en un mapa de la mitad, para la
+  penumbra que se aclara con la altura. Lo colgado, sobre fondo liso, tiene
+  la misma sombra en su pared, mirada desde atrás de ella: es lo que lo
+  muestra colgado y no pegado a un fondo. Se recalcula solo mientras algo se
+  mueve (mapa de 512 px, 256 en calidad liviana). La oclusión de pantalla
+  marca los rincones, corta y suave, sin tapar los nichos.
 - **Tiras LED** (`src/lib/led.ts`, `viewer/ledWash.ts`): cada tira es un
   perfil de aluminio con su difusor opalino, que es lo que brilla (casi
   blanco, con el tono de luz elegido, así el halo es de luz y no una aureola
