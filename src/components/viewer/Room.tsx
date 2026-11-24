@@ -48,6 +48,44 @@ const STUDIO_WALL_MIN = 9000;
 const STUDIO_WALL_SHADE = 0.94;
 /** dónde se funde (m): a los costados, arriba, y la curva de abajo */
 const STUDIO_FADE = { side: 2.0, top: 1.3, bottom: 0.34 };
+/** el ancho de lo que recibe la sombra de la luz principal sobre fondo liso (m) */
+const CATCHER = 14;
+
+/**
+ * Lo que recibe la sombra de la luz principal sobre fondo liso: el piso y, si
+ * hay pared del estudio, la pared, en una sola malla que dobla en el rincón.
+ * Si fueran dos planos, en el rincón los dos pintarían la misma fila de
+ * píxeles y quedaría una raya oscura; así comparten los dos puntos del rincón.
+ */
+function shadowCatcher() {
+  const geometry = new THREE.BufferGeometry();
+  const position = new THREE.BufferAttribute(new Float32Array(8 * 3), 3);
+  position.setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute("position", position);
+  // el piso mira para arriba y la pared hacia adelante
+  geometry.setAttribute("normal", new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
+  geometry.setIndex([0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7]);
+  // el piso y la pared con su material cada uno: la pared no escribe profundidad, o la oclusión
+  // de pantalla vería un rincón y lo oscurecería
+  geometry.addGroup(0, 6, 0);
+  geometry.addGroup(6, 6, 1);
+  const y = 0.0005;
+  let last = "";
+  /** el centro a lo ancho, el borde de adelante, el fondo y el alto de la pared (0: sin pared) */
+  const place = (x: number, front: number, back: number, height: number) => {
+    const backEdge = height > 0 ? back : front - CATCHER;
+    const key = `${x}:${front}:${backEdge}:${height}`;
+    if (key === last) return;
+    last = key;
+    const x0 = x - CATCHER / 2;
+    const x1 = x + CATCHER / 2;
+    // el rincón es el mismo par de puntos en el piso y en la pared: sin rendija ni doble pasada
+    position.array.set([x0, y, front, x1, y, front, x0, y, backEdge, x1, y, backEdge, x0, y, backEdge, x1, y, backEdge, x0, y + height, backEdge, x1, y + height, backEdge]);
+    position.needsUpdate = true;
+    geometry.computeBoundingSphere();
+  };
+  return { geometry, place };
+}
 
 const STUDIO_WALL_VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -241,8 +279,6 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
   const leftSkirt = useRef<THREE.Mesh>(null);
   const rightSkirt = useRef<THREE.Mesh>(null);
   const studioWall = useRef<THREE.Mesh>(null);
-  const studioShadow = useRef<THREE.Mesh>(null);
-  const shadowPlane = useRef<THREE.Mesh>(null);
 
   const mats = useMemo(() => {
     // arranca del color del piso elegido: cuando llega la foto, entra sobre su mismo tono
@@ -260,6 +296,7 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
       skirt: new THREE.MeshStandardMaterial({ color: "#f3f0ea", roughness: 0.5, transparent: true }),
       // sobre fondo liso, la sombra de la luz principal: un marrón muy oscuro, como la del contacto
       shadow: new THREE.ShadowMaterial({ color: "#2a1d13", opacity: 0.16, transparent: true }),
+      wallShadow: new THREE.ShadowMaterial({ color: "#2a1d13", opacity: 0.16, transparent: true, depthWrite: false }),
       studioWall: new THREE.ShaderMaterial({
         vertexShader: STUDIO_WALL_VERTEX,
         fragmentShader: STUDIO_WALL_FRAGMENT,
@@ -273,8 +310,7 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
         depthWrite: false,
         toneMapped: false,
       }),
-      // la sombra de lo colgado sobre esa pared: es lo que muestra que está colgado y no flotando
-      studioShadow: new THREE.ShadowMaterial({ color: "#2a1d13", opacity: 0.3, transparent: true, depthWrite: false }),
+
       // pintura mate del ciclorama: del tono del cemento, para que el piso se funda sin costura
       // en el modo foto no hace sombra: la luz del ambiente entra como en un estudio abierto
       cove: Object.assign(new THREE.MeshStandardMaterial({ color: COVE_COLOR, roughness: 0.94, side: THREE.DoubleSide, transparent: true }), { castShadow: false }),
@@ -363,10 +399,10 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
     // sobre fondo liso no hay piso: la sombra de la luz principal se pinta sola
     mats.shadow.opacity = 0.28 * (1 - floorOn);
     mats.shadow.visible = floorOn < 0.99;
+    mats.wallShadow.opacity = mats.shadow.opacity;
+    mats.wallShadow.visible = mats.shadow.visible;
     mats.studioWall.uniforms.opacity.value = plainWall;
     mats.studioWall.visible = plainWall > 0.01;
-    mats.studioShadow.opacity = 0.3 * plainWall;
-    mats.studioShadow.visible = plainWall > 0.01;
     const top = Math.max(3.0, max[1] * MM + 1.1);
     const width = Math.max(STUDIO_WALL_MIN, r - l + 2 * STUDIO_WALL_MARGIN) * MM;
     if (studioWall.current) {
@@ -374,19 +410,9 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
       studioWall.current.scale.set(width, top, 1);
       mats.studioWall.uniforms.size.value.set(width, top);
     }
-    // la sombra sobre la pared va solo donde la pared está entera
-    if (studioShadow.current) {
-      studioShadow.current.position.set(((l + r) / 2) * MM, (top - STUDIO_FADE.top) / 2, zb * MM + 0.0005);
-      studioShadow.current.scale.set(width - 2 * STUDIO_FADE.side, top - STUDIO_FADE.top, 1);
-    }
-    // la del piso, sobre fondo liso: con la pared del estudio detrás, no pasa al otro lado
-    if (shadowPlane.current) {
-      const front = ((zb + zf) / 2) * MM + 7;
-      const backEdge = plainWall > 0.01 ? zb * MM : front - 14;
-      shadowPlane.current.position.set(((l + r) / 2) * MM, 0.0005, (front + backEdge) / 2);
-      shadowPlane.current.scale.set(14, front - backEdge, 1);
-    }
-
+    // sobre fondo liso, la sombra de la luz principal en el piso y, con la pared del estudio, también
+    // en ella: es lo que muestra que lo colgado está colgado y no flotando
+    catcher.place(((l + r) / 2) * MM, ((zb + zf) / 2) * MM + 7, zb * MM, plainWall > 0.5 ? top - STUDIO_FADE.top : 0);
     const h = WALL_HEIGHT * MM;
     const t = WALL_THICK * MM;
     if (backWall.current) {
@@ -428,6 +454,8 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
 
   const cove = useMemo(coveGeometry, []);
   useEffect(() => () => cove.dispose(), [cove]);
+  const catcher = useMemo(shadowCatcher, []);
+  useEffect(() => () => catcher.geometry.dispose(), [catcher]);
 
   return (
     <group ref={root} userData={{ noContact: true }}>
@@ -441,14 +469,9 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
         <planeGeometry args={[FLOOR_SIZE, FLOOR_SIZE]} />
       </mesh>
       </group>
-      <mesh ref={shadowPlane} rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={mats.shadow} userData={{ fake: true }}>
-        <planeGeometry args={[1, 1]} />
-      </mesh>
+      <mesh geometry={catcher.geometry} receiveShadow material={[mats.shadow, mats.wallShadow]} userData={{ fake: true }} raycast={() => null} />
       {/* la pared del estudio: no hace sombra ni la ve el trazado */}
       <mesh ref={studioWall} material={mats.studioWall} userData={{ fake: true }} raycast={() => null}>
-        <planeGeometry args={[1, 1]} />
-      </mesh>
-      <mesh ref={studioShadow} material={mats.studioShadow} receiveShadow userData={{ fake: true }} raycast={() => null}>
         <planeGeometry args={[1, 1]} />
       </mesh>
 

@@ -88,7 +88,9 @@ void main() {
 const SHADOW_VERTEX = /* glsl */ `
 uniform vec2 flip;
 varying vec2 vUv;
+varying vec2 vPlane;
 void main() {
+  vPlane = uv;
   // el mapa se saca desde atrás del plano (desde abajo del piso, desde detrás de la pared):
   // una de sus coordenadas corre al revés que la del plano
   vUv = mix(uv, 1.0 - uv, flip);
@@ -101,8 +103,12 @@ uniform sampler2D wide;
 uniform vec3 color;
 uniform float opacity;
 uniform vec2 weights;
+uniform float clipV;
 varying vec2 vUv;
+varying vec2 vPlane;
 void main() {
+  // detrás de la pared del estudio no hay piso: la sombra no pasa al otro lado
+  if (vPlane.y > clipV) discard;
   float c = texture2D(core, vUv).r * weights.x;
   float w = texture2D(wide, vUv).a * weights.y;
   vec2 border = smoothstep(vec2(0.0), vec2(0.1), min(vUv, 1.0 - vUv));
@@ -172,6 +178,7 @@ export function Grounding({ assembly, hq, strength, plane = "floor" }: Props) {
         opacity: { value: 0 },
         flip: { value: wall ? new THREE.Vector2(1, 0) : new THREE.Vector2(0, 1) },
         weights: { value: new THREE.Vector2(...WEIGHTS[plane]) },
+        clipV: { value: 2 },
       },
       transparent: true,
       depthWrite: false,
@@ -203,11 +210,11 @@ export function Grounding({ assembly, hq, strength, plane = "floor" }: Props) {
     if (wall) {
       // la pared va donde la pone el ambiente: en el fondo de lo que tiene que entrar
       const y1 = Math.max(max[1], room.max[1]) * MM + MARGIN;
-      return { x: (x0 + x1) / 2, z: y1 / 2, w: x1 - x0, d: y1, at: room.min[2] * MM };
+      return { x: (x0 + x1) / 2, z: y1 / 2, w: x1 - x0, d: y1, at: room.min[2] * MM, wallAt: room.min[2] * MM };
     }
     const z0 = Math.min(min[2], room.min[2]) * MM - MARGIN;
     const z1 = Math.max(max[2], room.max[2]) * MM + MARGIN;
-    return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, at: 0 };
+    return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, at: 0, wallAt: room.min[2] * MM };
   }, [assembly, wall]);
 
   // lo que no hace sombra de apoyo: el ambiente, los trucos de luz, el vidrio
@@ -249,6 +256,9 @@ export function Grounding({ assembly, hq, strength, plane = "floor" }: Props) {
     const on = wall ? anim.wall.v * (1 - anim.floor.v) : 1;
     kit.shadow.uniforms.opacity.value = strength * on * (1 - 0.6 * anim.explode.v);
     if (mesh.current) mesh.current.visible = on > 0.01;
+    // en el piso, con la pared del estudio detrás: el plano corre hacia el fondo con la V
+    // (girado para quedar acostado), así que la pared cae en V = 0,5 + (centro - pared) / largo
+    if (!wall) kit.shadow.uniforms.clipV.value = anim.wall.v * (1 - anim.floor.v) > 0.5 ? 0.5 + (box.z - box.wallAt) / box.d : 2;
     // sin pared no se gasta un dibujo
     if (on < 0.01) return;
     // algo se movió desde el cuadro anterior (una pieza que llega, una medida): se cuenta en
