@@ -1,6 +1,6 @@
 "use client";
 
-import { Edges, Environment, Lightformer, OrbitControls, PerformanceMonitor, SoftShadows } from "@react-three/drei";
+import { Edges, Environment, Lightformer, OrbitControls, PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
@@ -8,7 +8,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
-import { compileMaterials, CompileGate, detectQuality, fitToBounds, parseLevel, QUALITY, QualityContext, RegressProbe, runWhenIdle, Sleeper, stepLevel, targetDpr, uploadTextures, Warmup, type DetectedQuality, type QualityLevel, type QualitySettings, type QualityState, type WarmupReport } from "@umbral/render-kit";
+import { compileMaterials, CompileGate, detectQuality, fitToBounds, installSoftShadows, parseLevel, QUALITY, QualityContext, RegressProbe, runWhenIdle, Sleeper, stepLevel, targetDpr, uploadTextures, Warmup, type DetectedQuality, type QualityLevel, type QualitySettings, type QualityState, type WarmupReport } from "@umbral/render-kit";
 import { preloadPlan } from "@umbral/render-kit-interiors";
 
 import { aspectReach } from "@/lib/framing";
@@ -895,6 +895,20 @@ function kitMaterials(kit: MaterialKit): THREE.Material[] {
   return out;
 }
 
+let plain: THREE.Material[] | null = null;
+/**
+ * Los materiales lisos de la ambientación (`tint:`, `gloss:` y `paint:` en
+ * PartNode): sin fotos, opacos, con o sin color por vértice. Su programa no
+ * depende del color ni del brillo, así que con uno de cada clase compilado (y
+ * vivo, para que el programa no se libere) cualquier objeto de decoración liso
+ * que aparezca después (al cambiar de terminación, de módulo o de medida) ya
+ * lo tiene hecho.
+ */
+function plainArchetypes(): THREE.Material[] {
+  plain ??= [new THREE.MeshStandardMaterial(), new THREE.MeshStandardMaterial({ vertexColors: true })];
+  return plain;
+}
+
 /** las texturas de cada parte del selector (ids de photo.ts), para precargarlas */
 const PRELOAD = {
   // maderas y melaminas de todos los configuradores, y los metales de herrajes y patas
@@ -943,7 +957,9 @@ function IdlePreload({ active, level, fabric, weave, body, door }: { active: boo
       warmKits.set(key, kit);
       // los mapas se ponen cuando se cumple la promesa de la foto (ya bajada): un turno después
       await new Promise((r) => setTimeout(r, 0));
-      await compileMaterials(gl, kitMaterials(kit), camera, scene);
+      // con la luz de las tiras: cada juego tiene la suya y al cambiar de terminación la del juego
+      // anterior se libera; la de este juego guardado sostiene el programa
+      await compileMaterials(gl, [...kitMaterials(kit), washMaterial(kit)], camera, scene);
     };
     const tasks = [
       ...photos.map(upload),
@@ -954,9 +970,33 @@ function IdlePreload({ active, level, fabric, weave, body, door }: { active: boo
       // con tapizado, cada tipo de tela
       ...(f.fabric ? WEAVE_IDS.map((w) => warm(f.body, f.door, w)) : []),
     ];
-    return runWhenIdle(tasks);
+    const t0 = performance.now();
+    return runWhenIdle(tasks, {
+      // para la medición: cuándo terminó de precargar todo
+      onDone: () => {
+        const w = window as unknown as { __medidaBench?: Record<string, unknown> };
+        w.__medidaBench = { ...(w.__medidaBench ?? {}), preload: { tasks: tasks.length, ms: Math.round(performance.now() - t0), at: performance.now() } };
+      },
+    });
   }, [active, gl, scene, camera]);
   return null;
+}
+
+/**
+ * El recuadro del módulo elegido (`SelectionBox`), invisible y siempre montado:
+ * así su material y el de sus aristas se compilan con todo lo demás al cargar
+ * y su programa sigue vivo cuando el recuadro real se desmonta. Sin esto, la
+ * primera vez que se abría la pestaña Interior se compilaban dos shaders en
+ * ese cuadro. No se dibuja (invisible no suma draw calls) ni es una pieza.
+ */
+function SelectionWarm() {
+  return (
+    <mesh visible={false} raycast={() => null} userData={{ fake: true }}>
+      <boxGeometry args={[1, 1, 1]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      <Edges color="#c06a26" lineWidth={1.8} renderOrder={5} transparent opacity={0.9} />
+    </mesh>
+  );
 }
 
 /** avisa afuera cuando el mueble ya se dibujó al menos un par de cuadros, y lo marca para la medición */
@@ -1006,7 +1046,7 @@ function SceneContents(props: ContentsProps) {
   const [warm, setWarm] = useState(false);
   // además de lo que ya está en la escena: todas las terminaciones del juego y la luz de las tiras
   // (prender los LED de un mueble que no los tenía monta piezas con ese shader)
-  const extra = useCallback(() => [...kitMaterials(kit), washMaterial(kit)], [kit]);
+  const extra = useCallback(() => [...kitMaterials(kit), washMaterial(kit), ...plainArchetypes()], [kit]);
   const onWarm = useCallback((r: WarmupReport) => {
     setWarm(true);
     const w = window as unknown as { __medidaBench?: Record<string, unknown> };
@@ -1028,10 +1068,9 @@ function SceneContents(props: ContentsProps) {
         <Mounted onMount={gate.onEnv} />
       </Suspense>
       <KeyLight span={span} shape={props.config.shape} rich={!!props.confine} mapSize={settings.shadowMapSize} />
-      {/* sombras de borde difuso, que se abren con la distancia, como bajo el softbox grande de un estudio */}
-      <SoftShadows size={25} samples={8} focus={0.55} />
       {gate.open && <Wardrobe props={props} kit={kit} hq={hq} />}
       <Warmup active={gate.open} extra={extra} onDone={onWarm} />
+      <SelectionWarm />
       {warm && <Ready onReady={ready} />}
       {/* lo que aparece después (la decoración, una tira de luz, un modelo que bajó) espera a su shader */}
       <CompileGate enabled={warm && !props.photoOn} />
@@ -1073,7 +1112,12 @@ const GPU_BENCHMARKS = "/gpu";
 /** cambia si cambia la tabla de niveles: lo recordado en el navegador deja de valer */
 const QUALITY_VERSION = "1";
 
+/** sombras de borde difuso, que se abren con la distancia, como bajo el softbox grande de un estudio */
+const SOFT_SHADOWS = { size: 25, samples: 8, focus: 0.55 };
+
 export default function Scene(props: ViewerProps) {
+  // antes de que el lienzo compile su primer programa (ver @umbral/render-kit `installSoftShadows`)
+  useState(() => installSoftShadows(SOFT_SHADOWS));
   // ?calidad=alta|media|baja fija el nivel: baja para equipos muy viejos, alta para grabar
   // videos cuadro a cuadro (con la densidad de la pantalla y sin dormirse)
   const [fromUrl] = useState(() => (typeof window === "undefined" ? null : parseLevel(new URLSearchParams(window.location.search).get("calidad"))));

@@ -37,6 +37,7 @@ export function DebugPerf({ assembly }: { assembly: Assembly }) {
   // triángulos, geometrías y texturas vivas, programas de shader
   // (con el post-procesado hay varias pasadas por cuadro: se suman todas, no solo la última)
   const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
   const frame = useRef({ calls: 0, triangles: 0 });
   // cuadros que dibujó el visor (con el render a pedido, quieto no tiene que sumar)
   const drawn = useRef(0);
@@ -46,11 +47,24 @@ export function DebugPerf({ assembly }: { assembly: Assembly }) {
     w.__medidaBench = {
       ...(w.__medidaBench ?? {}),
       info: () => ({ ...readCounters(gl, frame.current), frames: drawn.current, gate: { ...gateStats } }),
+      // qué programas hay (nombre y clave): para saber qué se compiló en una acción
+      // quién usa un programa (tipo de objeto, de material y su nombre)
+      usedBy: (id: number) => {
+        const out: string[] = [];
+        const props = (gl as unknown as { properties: { get: (m: object) => { currentProgram?: { id: number } } } }).properties;
+        scene.traverse((o) => {
+          type M = { type: string; name: string; color?: { getHexString: () => string }; transparent?: boolean; map?: unknown; normalMap?: unknown };
+          const m = (o as { material?: M | M[] }).material;
+          for (const x of m ? (Array.isArray(m) ? m : [m]) : []) if (props.get(x).currentProgram?.id === id) out.push(`${o.type}/${x.type}/${x.name}/${o.visible ? "visible" : "oculto"}/#${x.color?.getHexString() ?? ""}${x.transparent ? "/transp" : ""}${x.map ? "/map" : ""}${x.normalMap ? "/normal" : ""}/${o.name || o.parent?.name || ""}`);
+        });
+        return [...new Set(out)].slice(0, 6);
+      },
+      programs: () => ((gl.info.programs ?? []) as unknown as { id: number; name: string; cacheKey: string }[]).map((p) => ({ id: p.id, name: p.name, key: p.cacheKey })),
     };
     return () => {
       gl.info.autoReset = true;
     };
-  }, [gl]);
+  }, [gl, scene]);
   // antes que todo lo demás del cuadro: guarda lo del cuadro anterior y vuelve a cero
   useFrame(() => {
     drawn.current++;

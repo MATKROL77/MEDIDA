@@ -11,6 +11,7 @@
  * - `Sleeper`: render a pedido cuando no hay nada que mover.
  * - `fit`: encuadre automático según el tamaño del objeto y la pantalla.
  * - `counters`: medición que no depende de la placa (draw calls, lo creado).
+ * - `softShadows`: sombras suaves (PCSS) instaladas una vez, sin recompilar la escena.
  * - `ReadyPlaceholder` (también en `@umbral/render-kit/dom`): la foto hasta que el 3D está listo.
  *
  * Es código fuente TypeScript sin compilar: quien lo usa lo transpila
@@ -26,4 +27,5 @@ export * from "./idle";
 export * from "./Sleeper";
 export * from "./fit";
 export * from "./counters";
+export * from "./softShadows";
 export { ReadyPlaceholder } from "./ReadyPlaceholder";
