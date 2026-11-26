@@ -15,8 +15,10 @@ const SILENT = ["/embed", "/render"];
 const TOP = ["/demo"];
 
 /**
- * Aviso de cookies: discreto, sin tapar la página ni frenar la navegación.
- * Aceptar y rechazar pesan lo mismo. Lo opcional arranca apagado.
+ * Aviso de cookies: una barra finita, sin tapar la página ni frenar la
+ * navegación. Aceptar y rechazar tienen el mismo tamaño y están a la par; lo
+ * opcional arranca apagado. Personalizar está en la barra en la computadora y,
+ * siempre, en "Preferencias de cookies" del pie.
  */
 export function CookieConsent() {
   const pathname = usePathname() ?? "/";
@@ -56,29 +58,33 @@ export function CookieConsent() {
   return (
     <>
       {pending && !prefs && (
+        // una barra finita de lado a lado: no tapa la página ni frena la navegación
         <section
           aria-label="Aviso de cookies"
-          className={`toast fixed z-[45] mx-auto w-[calc(100%-1.5rem)] max-w-md glass-strong rounded-2xl p-4 shadow-[0_12px_40px_rgb(43_26_16/0.16)] sm:w-full ${
-            top ? "left-3 right-3 top-3 sm:left-auto sm:right-4 sm:top-4" : "bottom-3 left-3 right-3 sm:bottom-5 sm:left-5 sm:right-auto"
+          className={`toast fixed inset-x-0 z-[45] border-line bg-solid shadow-[0_-6px_24px_rgb(20_33_61/0.08)] ${
+            top ? "top-0 border-b" : "bottom-0 border-t pb-[env(safe-area-inset-bottom)]"
           }`}
         >
-          <p className="text-sm leading-relaxed text-ink-2">
-            <span className="font-semibold text-ink">Cookies.</span> MEDIDA guarda en tu dispositivo lo necesario para funcionar. Con tu permiso, además cuenta de forma
-            anónima qué botones de contacto se usan.{" "}
-            <Link href="/cookies/" className="underline underline-offset-2 hover:text-ink">
-              Más información
-            </Link>
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => save({ analytics: true, marketing: true })}>
-              Aceptar
-            </button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => save({ analytics: false, marketing: false })}>
-              Rechazar
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPrefs(true)}>
-              Personalizar
-            </button>
+          <div className="mx-auto flex max-w-[90rem] flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:gap-6 sm:px-6">
+            <p className="flex-1 text-[0.8rem] leading-snug text-ink-2 sm:text-sm">
+              <span className="font-semibold text-ink">Cookies.</span> Este sitio guarda en tu dispositivo lo necesario para funcionar y, si aceptás, mide de forma
+              anónima qué botones de contacto se usan.{" "}
+              <Link href="/cookies/" className="whitespace-nowrap underline underline-offset-2 hover:text-ink">
+                Más información
+              </Link>
+            </p>
+            <div className="flex shrink-0 gap-2">
+              {/* en el teléfono, solo las dos respuestas: "Preferencias de cookies" está en el pie */}
+              <button type="button" className="btn btn-ghost btn-sm hidden border-transparent sm:inline-flex" onClick={() => setPrefs(true)}>
+                Personalizar
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm flex-1 sm:flex-none" onClick={() => save({ analytics: false, marketing: false })}>
+                Rechazar
+              </button>
+              <button type="button" className="btn btn-primary btn-sm flex-1 sm:flex-none" onClick={() => save({ analytics: true, marketing: true })}>
+                Aceptar
+              </button>
+            </div>
           </div>
         </section>
       )}
@@ -86,7 +92,7 @@ export function CookieConsent() {
       {prefs && (
         <Sheet title="Preferencias de cookies" onClose={() => setPrefs(false)}>
           <p className="mt-2 text-sm leading-relaxed text-ink-2">
-            Elegí qué puede guardar MEDIDA en tu dispositivo. Podés cambiarlo cuando quieras desde el pie de cualquier página.
+            Elegí qué puede guardar este sitio en tu dispositivo. Podés cambiarlo cuando quieras desde el pie de cualquier página.
           </p>
           <ul className="mt-5 divide-y divide-line border-y border-line">
             <Row
@@ -103,7 +109,7 @@ export function CookieConsent() {
             />
             <Row
               title="Publicidad"
-              body="Hoy MEDIDA no usa cookies publicitarias. Guardamos tu elección para respetarla si en el futuro se suman."
+              body="Hoy este sitio no usa cookies publicitarias. Guardamos tu elección para respetarla si en el futuro se suman."
               checked={choice.marketing}
               onChange={(marketing) => setChoice((c) => ({ ...c, marketing }))}
             />

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ContactSection } from "@/components/landing/ContactSection";
 import { FamilyCard } from "@/components/landing/FamilyCard";
+import { OtherProductCard } from "@/components/landing/OtherProductCard";
 import { Warmup } from "@/components/landing/Warmup";
 import { ContactLink } from "@/components/site/ContactLink";
 import { IconWhatsapp } from "@/components/site/icons";
@@ -10,7 +11,7 @@ import { SERVICES } from "@/lib/services";
 import { site } from "@/lib/site";
 
 /**
- * Landing de MEDIDA: arriba el título y, enseguida, todos los configuradores
+ * Landing de Umbral_exp: arriba el título y, enseguida, todos los configuradores
  * para abrir. No lleva testimonios, clientes ni números de resultados:
  * todavía no hay, y no se inventan.
  */
@@ -51,7 +52,11 @@ export default function Home() {
       {/* Hero: qué es y cómo hablar; debajo, directamente, los configuradores */}
       <section className="wrap pb-10 pt-12 sm:pb-12 sm:pt-14">
         <div className="mx-auto max-w-[70rem] text-center">
-          <p className="eyebrow">{site.tagline}</p>
+          {/* en el teléfono la frase entera dejaba "MEDIDA" sola en el segundo renglón */}
+          <p className="eyebrow">
+            <span className="sm:hidden">Configuradores 3D a medida</span>
+            <span className="max-sm:hidden">{site.tagline}</span>
+          </p>
           {/* compacto como en el teléfono: en la compu los configuradores se ven sin bajar */}
           <h1 className="display-xl mt-5 sm:text-[clamp(1.8rem,5.2vw,3.6rem)]">
             Tus productos.
@@ -62,7 +67,7 @@ export default function Home() {
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <ContactLink channel="whatsapp" interest="general" placement="hero" className="btn btn-whatsapp">
               <IconWhatsapp />
-              Quiero MEDIDA para mi empresa
+              Quiero un configurador para mi empresa
             </ContactLink>
             <Link href="/configuradores/" className="btn btn-secondary">
               Probar configuradores
@@ -83,11 +88,22 @@ export default function Home() {
         <h2 id="configuradores-titulo" className="sr-only">
           Configuradores
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+        {/* en el teléfono, un carrusel que se desliza de costado (antes eran siete
+            tarjetas en columna); desde tablet, grilla de 2 y en la compu de 4,
+            con una octava tarjeta para quien fabrica otra cosa */}
+        <ul className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:thin] sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4 lg:gap-5">
           {FAMILIES.map((family) => (
-            <FamilyCard key={family.id} family={family} placement="landing-familias" />
+            <li key={family.id} className="w-[78%] shrink-0 snap-start sm:w-auto">
+              <FamilyCard family={family} placement="landing-familias" />
+            </li>
           ))}
-        </div>
+          <li className="w-[78%] shrink-0 snap-start sm:w-auto">
+            <OtherProductCard />
+          </li>
+        </ul>
+        <p className="mt-2 text-center text-xs text-ink-3 sm:hidden" aria-hidden>
+          Deslizá para ver los {FAMILIES.length} configuradores
+        </p>
       </section>
 
       {/* Soluciones para empresas */}
@@ -96,7 +112,7 @@ export default function Home() {
           <div className="max-w-3xl" data-reveal>
             <p className="eyebrow">Para empresas</p>
             <h2 id="empresas" className="display-lg mt-4">
-              MEDIDA en tu negocio, de tres maneras.
+              Configuradores para tu negocio, de tres maneras.
             </h2>
             <p className="lead mt-5">Para fabricantes, carpinterías y comercios que venden productos a medida.</p>
           </div>

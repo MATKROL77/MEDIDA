@@ -9,6 +9,7 @@ import { useDesigns } from "@/lib/designStore";
 import { ContactLink } from "./ContactLink";
 import { IconClose, IconHeart, IconMail, IconMenu, IconWhatsapp } from "./icons";
 import { IN_DEVELOPMENT } from "@/lib/edition";
+import { site } from "@/lib/site";
 
 import { Logo } from "./Logo";
 
@@ -47,10 +48,14 @@ export function Header() {
 
   return (
     <header
-      className={`sticky top-0 z-40 transition-all duration-300 ${scrolled || menu ? "glass !border-x-0 !border-t-0" : "border-b border-transparent"}`}
+      // casi opaco al bajar: sobre el bloque azul de Contacto un vidrio se teñía y no se leía.
+      // Sin backdrop-filter, para que el menú de adentro pueda tener su propio fondo sólido.
+      className={`sticky top-0 z-40 border-b transition-[background-color,border-color,box-shadow] duration-300 ${
+        scrolled || menu ? "border-line bg-[rgb(246_241_232/0.95)] shadow-[0_6px_20px_rgb(20_33_61/0.06)]" : "border-transparent"
+      }`}
     >
       <div className="wrap flex h-14 items-center justify-between gap-4">
-        <Link href="/" aria-label="MEDIDA, inicio" className="-ml-1 flex items-center gap-2 rounded-md px-1 py-1">
+        <Link href="/" aria-label={`${site.name}, inicio`} className="-ml-1 flex items-center gap-2 rounded-md px-1 py-1">
           <Logo />
           {IN_DEVELOPMENT && <span className="whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-[0.58rem] font-semibold uppercase tracking-[0.14em] text-ink-2">En desarrollo</span>}
         </Link>
@@ -95,7 +100,7 @@ export function Header() {
       </div>
 
       {menu && (
-        <div id="menu-principal" className="fade-in absolute inset-x-0 top-full h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-line glass-strong md:hidden">
+        <div id="menu-principal" className="fade-in absolute inset-x-0 top-full h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-line bg-solid md:hidden">
           <nav aria-label="Principal" className="wrap flex flex-col py-4">
             {NAV.map((item) => (
               <Link key={item.href} href={item.href} onClick={() => setMenu(false)} className="border-b border-line py-4 font-display text-2xl font-semibold tracking-tight">

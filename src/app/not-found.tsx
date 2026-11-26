@@ -1,7 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Footer } from "@/components/site/Footer";
 import { Header } from "@/components/site/Header";
+
+// el template del layout le suma " · Umbral_exp"
+export const metadata: Metadata = { title: "Página no encontrada", robots: { index: false } };
 
 export default function NotFound() {
   return (
