@@ -1,0 +1,20 @@
+{
+  "name": "@umbral/render-kit-interiors",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lo propio de muebles e interiores sobre @umbral/render-kit: cuánta decoración según la calidad, qué texturas precargar y los puntos de enganche para ambientes, decoración y materiales de madera y tela",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "@umbral/render-kit": "0.1.0"
+  }
+}

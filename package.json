@@ -3,8 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "description": "MEDIDA: configuradores 3D de productos a medida, con precio al instante y despiece para el fabricante",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
+    "predev": "node packages/render-kit/scripts/copy-gpu-benchmarks.mjs public/gpu",
     "dev": "next dev",
+    "prebuild": "node packages/render-kit/scripts/copy-gpu-benchmarks.mjs public/gpu",
     "build": "next build",
     "start": "npx serve out",
     "lint": "eslint .",
@@ -20,6 +25,8 @@
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.7.0",
     "@react-three/postprocessing": "3.1.3",
+    "@umbral/render-kit": "0.1.0",
+    "@umbral/render-kit-interiors": "0.1.0",
     "next": "^15.5.4",
     "postprocessing": "6.39.5",
     "r3f-perf": "^7.2.3",

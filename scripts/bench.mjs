@@ -23,6 +23,21 @@
  * De cada acción guarda fps promedio, fps del percentil 1 (el 1 % de cuadros más lentos) y el
  * cuadro más largo, medidos con requestAnimationFrame en la página. Resultado en
  * bench/results-<fecha>.json.
+ *
+ * Además, por acción, lo que no depende de la placa de video y vale también en una máquina
+ * sin ella (fase 1):
+ * - la tarea larga más larga del hilo principal y cuántas hubo (PerformanceObserver "longtask":
+ *   compilar un shader, subir una textura o armar geometrías traba el hilo aunque no haya placa);
+ * - cuántas geometrías, materiales, texturas y programas de shader se crearon durante la acción
+ *   (contadores de three, ver DebugPerf.tsx) y cuántos quedaron vivos de más o de menos;
+ * - los bytes que bajaron de la red durante la acción.
+ *
+ *   --query "calidad=alta"   agrega parámetros a la dirección de cada configurador
+ *   --quick                  sin arrastres continuos ni Realismo: cada medida salta al máximo y
+ *                            vuelve, y se espera `--settle` ms (4000) a que se dibuje. Es para una
+ *                            máquina sin placa, donde un cuadro tarda segundos y un arrastre de 120
+ *                            pasos no termina nunca: ahí lo que se mira son las tareas largas, lo
+ *                            creado y los bytes de cada acción, no los fps
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -44,6 +59,10 @@ const HEADED = flag("headed");
 const GPU = flag("gpu");
 const ONLY = option("only", "").split(",").filter(Boolean);
 const PROFILE = option("profile", "both");
+const QUERY = option("query", "");
+const QUICK = flag("quick");
+const SETTLE = Number(option("settle", QUICK ? "4000" : "0")) || 0;
+const withQuery = (p) => (QUERY ? `${p}${p.includes("?") ? "&" : "?"}${QUERY}` : p);
 
 const FAMILIES = [
   { id: "placares", path: "/demo/" },
@@ -71,15 +90,32 @@ const FRAME_PROBE = () => {
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+  // las tareas largas del hilo principal (más de 50 ms): las que se sienten como un tirón
+  const long = { on: false, list: [], all: [] };
+  try {
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) {
+        long.all.push([e.startTime, e.duration]);
+        if (long.on) long.list.push(e.duration);
+      }
+    }).observe({ type: "longtask", buffered: false });
+  } catch {}
   window.__bench = {
     start() {
       s.on = true;
       s.last = 0;
       s.deltas = [];
+      long.on = true;
+      long.list = [];
     },
     stop() {
       s.on = false;
-      return s.deltas;
+      long.on = false;
+      return { deltas: s.deltas, longtasks: long.list };
+    },
+    /** las tareas largas de la carga: desde que abrió la página hasta ahora */
+    loadLongTasks() {
+      return long.all.map(([, d]) => d);
     },
   };
 };
@@ -145,7 +181,43 @@ async function dragSlider(page, index, { steps = 60 } = {}) {
   return box.label;
 }
 
-async function measure(page, name, fn, results, settle = 600) {
+/** lo que se creó o cambió entre dos lecturas de window.__medidaBench.info() */
+function delta(before, after) {
+  if (!before || !after) return {};
+  const d = (k) => (typeof after[k] === "number" && typeof before[k] === "number" ? after[k] - before[k] : undefined);
+  const out = {
+    // vivos de más (o de menos) al terminar la acción
+    geometriesLive: d("geometries"),
+    texturesLive: d("textures"),
+    programsLive: d("programs"),
+    // creados durante la acción (contadores de three; solo con el DebugPerf de la fase 1)
+    geometriesCreated: d("geometriesCreated"),
+    materialsCreated: d("materialsCreated"),
+    texturesCreated: d("texturesCreated"),
+    programsCreated: d("programsCreated"),
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
+}
+
+let NET = null;
+/** lleva un deslizador a una punta con el teclado (Inicio/Fin): un solo cambio, sin arrastre */
+async function jumpSlider(page, index, key) {
+  const label = await page.evaluate((index) => {
+    const e = [...document.querySelectorAll("input[type=range]")].filter((e) => e.getBoundingClientRect().width > 0)[index];
+    if (!e) return null;
+    e.scrollIntoView({ block: "center" });
+    e.focus();
+    return e.getAttribute("aria-label") || `deslizador ${index}`;
+  }, index);
+  if (!label) return null;
+  await page.keyboard.press(key);
+  return label;
+}
+
+async function measure(page, name, fn, results, settle = 600, net = NET) {
+  if (SETTLE) settle = Math.max(settle, SETTLE);
+  const before = await page.evaluate(() => window.__medidaBench?.info?.() ?? null);
+  const bytes0 = net?.bytes ?? 0;
   await page.evaluate(() => window.__bench.start());
   let note = null;
   try {
@@ -154,11 +226,24 @@ async function measure(page, name, fn, results, settle = 600) {
     note = `error: ${e.message.split("\n")[0]}`;
   }
   await page.waitForTimeout(settle);
-  const deltas = await page.evaluate(() => window.__bench.stop());
+  const { deltas, longtasks } = await page.evaluate(() => window.__bench.stop());
   const info = await page.evaluate(() => window.__medidaBench?.info?.() ?? null);
-  const row = { action: name, ...(note && note !== true ? { note } : {}), ...summarize(deltas), ...(info ? { drawCalls: info.calls, triangles: info.triangles, geometries: info.geometries, textures: info.textures, programs: info.programs } : {}) };
+  const created = delta(before, info);
+  const row = {
+    action: name,
+    ...(note && note !== true ? { note } : {}),
+    ...summarize(deltas),
+    longTasks: longtasks.length,
+    maxLongTaskMs: longtasks.length ? Math.round(Math.max(...longtasks)) : 0,
+    ...(net ? { bytes: net.bytes - bytes0 } : {}),
+    ...(info ? { drawCalls: info.calls, triangles: info.triangles, geometries: info.geometries, textures: info.textures, programs: info.programs } : {}),
+    ...created,
+  };
   results.push(row);
-  console.log(`  ${name.padEnd(34)} ${String(row.fpsAvg ?? "-").padStart(6)} fps  p1 ${String(row.fpsP1 ?? "-").padStart(6)}  máx ${String(row.maxFrameMs ?? "-").padStart(7)} ms${info ? `  ${info.calls} draw calls, ${Math.round(info.triangles / 1000)} k triáng.` : ""}${note && note !== true ? `  (${note})` : ""}`);
+  const made = created.programsCreated !== undefined ? `  +${created.geometriesCreated} geo +${created.materialsCreated} mat +${created.programsCreated} prog` : created.programsLive !== undefined ? `  Δ${created.geometriesLive} geo Δ${created.programsLive} prog` : "";
+  console.log(
+    `  ${name.padEnd(34)} ${String(row.fpsAvg ?? "-").padStart(6)} fps  máx ${String(row.maxFrameMs ?? "-").padStart(7)} ms  tarea larga ${String(row.maxLongTaskMs).padStart(5)} ms${info ? `  ${info.calls} dc, ${Math.round(info.triangles / 1000)} k tri` : ""}${made}${net && row.bytes ? `  ${(row.bytes / 1e3).toFixed(0)} kB` : ""}${note && note !== true ? `  (${note})` : ""}`,
+  );
 }
 
 async function runFamily(browser, family, profileName) {
@@ -177,8 +262,11 @@ async function runFamily(browser, family, profileName) {
   await cdp.send("Network.enable");
   let bytes = 0;
   let bytesAtFirstFrame = null;
+  const net = { bytes: 0 };
+  NET = net;
   cdp.on("Network.loadingFinished", (e) => {
     bytes += e.encodedDataLength;
+    net.bytes = bytes;
   });
   const consoleWarnings = [];
   page.on("console", (m) => {
@@ -187,7 +275,7 @@ async function runFamily(browser, family, profileName) {
 
   const results = [];
   const t0 = Date.now();
-  await page.goto(BASE + family.path, { waitUntil: "load", timeout: 180000 });
+  await page.goto(BASE + withQuery(family.path), { waitUntil: "load", timeout: 180000 });
   let firstFrameMs = null;
   for (let i = 0; i < 600; i++) {
     const f = await page.evaluate(() => window.__medidaBench?.firstFrame ?? null);
@@ -200,7 +288,11 @@ async function runFamily(browser, family, profileName) {
   }
   console.log(`\n${family.id} · ${profileName}: primer cuadro con el mueble ${firstFrameMs ?? "—"} ms, ${bytesAtFirstFrame !== null ? (bytesAtFirstFrame / 1e6).toFixed(2) : "—"} MB transferidos`);
   // que termine de armarse y de bajar lo que falta antes de medir
-  await page.waitForTimeout(8000);
+  await page.waitForTimeout(QUICK ? 15000 : 8000);
+  const load = await page.evaluate(() => ({ long: window.__bench.loadLongTasks(), readyAt: window.__medidaBench?.readyAt ?? null, quality: window.__medidaBench?.quality?.() ?? null }));
+  const loadLong = { count: load.long.length, maxMs: load.long.length ? Math.round(Math.max(...load.long)) : 0, totalMs: Math.round(load.long.reduce((a, b) => a + b, 0)) };
+  const readyMs = load.readyAt !== null ? Math.round(load.readyAt) : null;
+  console.log(`  carga: ${loadLong.count} tareas largas, la mayor ${loadLong.maxMs} ms (${loadLong.totalMs} ms en total)${readyMs !== null ? `; 3D a la vista a los ${readyMs} ms` : ""}${load.quality ? `; calidad ${JSON.stringify(load.quality)}` : ""}`);
 
   await measure(page, "quieto (3 s)", async () => {
     await page.waitForTimeout(3000);
@@ -209,7 +301,12 @@ async function runFamily(browser, family, profileName) {
 
   if (family.id === "placares") await press(page, ["Forma"]);
   const sliders = await page.evaluate(() => [...document.querySelectorAll("input[type=range]")].filter((e) => e.getBoundingClientRect().width > 0).length);
-  for (let i = 0; i < Math.min(3, sliders); i++) await measure(page, `medida ${i + 1}: mín → máx → mín`, () => dragSlider(page, i), results);
+  for (let i = 0; i < Math.min(3, sliders); i++) {
+    if (QUICK) {
+      await measure(page, `medida ${i + 1}: → máx`, () => jumpSlider(page, i, "End"), results);
+      await measure(page, `medida ${i + 1}: → mín`, () => jumpSlider(page, i, "Home"), results);
+    } else await measure(page, `medida ${i + 1}: mín → máx → mín`, () => dragSlider(page, i), results);
+  }
 
   if (family.id === "placares") {
     await measure(page, "interior: pestaña", () => press(page, ["Interior"]), results);
@@ -230,6 +327,12 @@ async function runFamily(browser, family, profileName) {
   ]) {
     await measure(page, `${label}: sí`, () => press(page, names), results, 1500);
     await measure(page, `${label}: no`, () => press(page, names), results, 1500);
+  }
+  if (QUICK) {
+    // sin placa el trazado de rayos no termina nunca; una vista alcanza para ver el vuelo de la cámara
+    await measure(page, "vista costado", () => press(page, ["Vista costado", "costado"]), results, 1400);
+    await context.close();
+    return finish();
   }
   await measure(page, "realismo: sí (4 s)", () => press(page, ["Realismo"]), results, 4000);
   await measure(page, "realismo: no", () => press(page, ["Realismo", "Volver al 3D rápido"]), results, 1500);
@@ -259,17 +362,24 @@ async function runFamily(browser, family, profileName) {
   }
 
   await context.close();
+  return finish();
+  function finish() {
   return {
     family: family.id,
     profile: profileName,
     firstFrameMs,
+    readyMs,
+    quality: load.quality,
+    loadLongTasks: loadLong,
     mbToFirstFrame: bytesAtFirstFrame !== null ? +(bytesAtFirstFrame / 1e6).toFixed(2) : null,
     mbTotal: +(bytes / 1e6).toFixed(2),
     seconds: Math.round((Date.now() - t0) / 1000),
     worstFrameMs: Math.max(...results.map((r) => r.maxFrameMs ?? 0)),
+    worstLongTaskMs: Math.max(...results.map((r) => r.maxLongTaskMs ?? 0)),
     actions: results,
     consoleWarnings: [...new Set(consoleWarnings)].slice(0, 20),
   };
+  }
 }
 
 const browser = await chromium.launch({
@@ -294,7 +404,7 @@ await mkdir(path.join(root, "bench"), { recursive: true });
 const file = path.join(root, "bench", `results-${date}.json`);
 const runs = [];
 // se guarda después de cada configurador: si la corrida se corta, lo medido queda
-const save = () => writeFile(file, JSON.stringify({ base: BASE, date: new Date().toISOString(), gpu, software: /swiftshader|llvmpipe|software/i.test(gpu), headed: HEADED, runs }, null, 2));
+const save = () => writeFile(file, JSON.stringify({ base: BASE, query: QUERY || undefined, quick: QUICK || undefined, date: new Date().toISOString(), gpu, software: /swiftshader|llvmpipe|software/i.test(gpu), headed: HEADED, runs }, null, 2));
 for (const family of FAMILIES) {
   for (const profileName of PROFILE === "both" ? ["desktop", "mobile"] : [PROFILE]) {
     runs.push(await runFamily(browser, family, profileName));

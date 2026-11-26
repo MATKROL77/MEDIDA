@@ -3,6 +3,8 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 
+import { gateStats, readCounters } from "@umbral/render-kit";
+
 import type { Assembly } from "@/lib/assembly";
 
 /**
@@ -12,6 +14,9 @@ import type { Assembly } from "@/lib/assembly";
  *
  * Además deja en `window.__medidaBench` el momento del primer cuadro con el mueble dibujado,
  * que lee el benchmark (scripts/bench.mjs). Es una asignación por cuadro hasta que pasa: no cuesta nada.
+ * `info()` suma cuántas geometrías, materiales, texturas y programas se crearon desde que abrió
+ * la página (contadores de three, ver @umbral/render-kit `readCounters`) y lo que hizo la compuerta
+ * de compilación (`gate`: piezas que esperaron a su shader).
  */
 export function DebugPerf({ assembly }: { assembly: Assembly }) {
   const [Perf, setPerf] = useState<ComponentType<Record<string, unknown>> | null>(null);
@@ -37,13 +42,7 @@ export function DebugPerf({ assembly }: { assembly: Assembly }) {
     const w = window as unknown as { __medidaBench?: Record<string, unknown> };
     w.__medidaBench = {
       ...(w.__medidaBench ?? {}),
-      info: () => ({
-        calls: frame.current.calls,
-        triangles: frame.current.triangles,
-        geometries: gl.info.memory.geometries,
-        textures: gl.info.memory.textures,
-        programs: gl.info.programs?.length ?? 0,
-      }),
+      info: () => ({ ...readCounters(gl, frame.current), gate: { ...gateStats } }),
     };
     return () => {
       gl.info.autoReset = true;
