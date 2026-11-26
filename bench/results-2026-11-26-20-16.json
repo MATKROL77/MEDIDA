@@ -1,0 +1,290 @@
+{
+  "base": "http://localhost:4300",
+  "date": "2026-11-26T20:16:11.774Z",
+  "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "software": true,
+  "headed": false,
+  "runs": [
+    {
+      "family": "placares",
+      "profile": "desktop",
+      "firstFrameMs": 1651,
+      "mbToFirstFrame": 2.94,
+      "mbTotal": 5.04,
+      "seconds": 1147,
+      "worstFrameMs": 3933.2,
+      "actions": [
+        {
+          "action": "quieto (3 s)",
+          "frames": 0,
+          "fpsAvg": null,
+          "fpsP1": null,
+          "maxFrameMs": null,
+          "over50": 0
+        },
+        {
+          "action": "medida 1: mín → máx → mín",
+          "note": "Ancho en centímetros",
+          "frames": 367,
+          "fpsAvg": 1.1,
+          "fpsP1": 0.3,
+          "maxFrameMs": 3933.2,
+          "over50": 367
+        },
+        {
+          "action": "medida 2: mín → máx → mín",
+          "note": "Alto en centímetros",
+          "frames": 357,
+          "fpsAvg": 1.4,
+          "fpsP1": 0.9,
+          "maxFrameMs": 1149.9,
+          "over50": 357
+        },
+        {
+          "action": "medida 3: mín → máx → mín",
+          "note": "Profundidad en centímetros",
+          "frames": 365,
+          "fpsAvg": 1.3,
+          "fpsP1": 0.7,
+          "maxFrameMs": 1550,
+          "over50": 365
+        },
+        {
+          "action": "interior: pestaña",
+          "note": "Interior",
+          "frames": 2,
+          "fpsAvg": 2.1,
+          "fpsP1": 1.9,
+          "maxFrameMs": 516.7,
+          "over50": 2
+        },
+        {
+          "action": "módulos → 4",
+          "frames": 2,
+          "fpsAvg": 1.9,
+          "fpsP1": 1.8,
+          "maxFrameMs": 566.6,
+          "over50": 2
+        },
+        {
+          "action": "módulos → 5",
+          "frames": 1,
+          "fpsAvg": 1.4,
+          "fpsP1": 1.4,
+          "maxFrameMs": 733.3,
+          "over50": 1
+        },
+        {
+          "action": "módulos → 6",
+          "frames": 1,
+          "fpsAvg": 1.6,
+          "fpsP1": 1.6,
+          "maxFrameMs": 633.2,
+          "over50": 1
+        },
+        {
+          "action": "módulo 1: Cajones y estantes",
+          "note": "Cajones y estantes",
+          "frames": 2,
+          "fpsAvg": 1.3,
+          "fpsP1": 1.3,
+          "maxFrameMs": 766.7,
+          "over50": 2
+        },
+        {
+          "action": "módulo 2: Doble barral",
+          "frames": 1,
+          "fpsAvg": 1.3,
+          "fpsP1": 1.3,
+          "maxFrameMs": 783.3,
+          "over50": 1
+        },
+        {
+          "action": "módulo 3: Estantes",
+          "note": "Estantes",
+          "frames": 2,
+          "fpsAvg": 1.3,
+          "fpsP1": 1.2,
+          "maxFrameMs": 833.2,
+          "over50": 2
+        },
+        {
+          "action": "frentes",
+          "note": "Ranurado",
+          "frames": 2,
+          "fpsAvg": 1.2,
+          "fpsP1": 1,
+          "maxFrameMs": 1000,
+          "over50": 2
+        },
+        {
+          "action": "color",
+          "note": "Nogal",
+          "frames": 1,
+          "fpsAvg": 1.4,
+          "fpsP1": 1.4,
+          "maxFrameMs": 699.9,
+          "over50": 1
+        },
+        {
+          "action": "luz LED",
+          "note": "Luces",
+          "frames": 2,
+          "fpsAvg": 0.8,
+          "fpsP1": 0.7,
+          "maxFrameMs": 1516.6,
+          "over50": 2
+        },
+        {
+          "action": "decoración: sí",
+          "note": "Con decoración",
+          "frames": 1,
+          "fpsAvg": 1.2,
+          "fpsP1": 1.2,
+          "maxFrameMs": 866.7,
+          "over50": 1
+        },
+        {
+          "action": "decoración: no",
+          "note": "Sin decoración",
+          "frames": 2,
+          "fpsAvg": 1.1,
+          "fpsP1": 1,
+          "maxFrameMs": 983.3,
+          "over50": 2
+        },
+        {
+          "action": "abrir: sí",
+          "note": "Abrir",
+          "frames": 2,
+          "fpsAvg": 1,
+          "fpsP1": 1,
+          "maxFrameMs": 1016.6,
+          "over50": 2
+        },
+        {
+          "action": "abrir: no",
+          "note": "Cerrar",
+          "frames": 2,
+          "fpsAvg": 1.3,
+          "fpsP1": 1.2,
+          "maxFrameMs": 816.6,
+          "over50": 2
+        },
+        {
+          "action": "ver adentro: sí",
+          "note": "Ver adentro",
+          "frames": 1,
+          "fpsAvg": 1.2,
+          "fpsP1": 1.2,
+          "maxFrameMs": 816.6,
+          "over50": 1
+        },
+        {
+          "action": "ver adentro: no",
+          "note": "Ver adentro",
+          "frames": 3,
+          "fpsAvg": 1.3,
+          "fpsP1": 1.1,
+          "maxFrameMs": 916.6,
+          "over50": 3
+        },
+        {
+          "action": "explotar / despiece: sí",
+          "note": "Explotar",
+          "frames": 2,
+          "fpsAvg": 1.3,
+          "fpsP1": 1.2,
+          "maxFrameMs": 816.6,
+          "over50": 2
+        },
+        {
+          "action": "explotar / despiece: no",
+          "note": "Explotar",
+          "frames": 2,
+          "fpsAvg": 1.8,
+          "fpsP1": 1.8,
+          "maxFrameMs": 566.5,
+          "over50": 2
+        },
+        {
+          "action": "realismo: sí (4 s)",
+          "note": "Realismo",
+          "frames": 7,
+          "fpsAvg": 1.8,
+          "fpsP1": 1.4,
+          "maxFrameMs": 700,
+          "over50": 7
+        },
+        {
+          "action": "realismo: no",
+          "note": "Realismo",
+          "frames": 2,
+          "fpsAvg": 0.6,
+          "fpsP1": 0.4,
+          "maxFrameMs": 2466.7,
+          "over50": 2
+        },
+        {
+          "action": "giro de cámara 360°",
+          "frames": 269,
+          "fpsAvg": 1.5,
+          "fpsP1": 1,
+          "maxFrameMs": 1150,
+          "over50": 269
+        },
+        {
+          "action": "vista frente",
+          "note": "Vista frente",
+          "frames": 3,
+          "fpsAvg": 1.5,
+          "fpsP1": 1.4,
+          "maxFrameMs": 699.9,
+          "over50": 3
+        },
+        {
+          "action": "vista 3/4",
+          "note": "Vista 3/4",
+          "frames": 2,
+          "fpsAvg": 1.1,
+          "fpsP1": 1,
+          "maxFrameMs": 1033.2,
+          "over50": 2
+        },
+        {
+          "action": "vista costado",
+          "note": "Vista costado",
+          "frames": 3,
+          "fpsAvg": 1.7,
+          "fpsP1": 1.6,
+          "maxFrameMs": 616.7,
+          "over50": 3
+        },
+        {
+          "action": "vista arriba",
+          "note": "Vista arriba",
+          "frames": 3,
+          "fpsAvg": 1.8,
+          "fpsP1": 1.6,
+          "maxFrameMs": 633.2,
+          "over50": 3
+        },
+        {
+          "action": "vista atrás",
+          "note": "Vista atrás",
+          "frames": 3,
+          "fpsAvg": 1.6,
+          "fpsP1": 1.5,
+          "maxFrameMs": 666.7,
+          "over50": 3
+        }
+      ],
+      "consoleWarnings": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "[.WebGL-0xe44010b3400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+        "[.WebGL-0xe44010b3400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
+        "THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported."
+      ]
+    }
+  ]
+}

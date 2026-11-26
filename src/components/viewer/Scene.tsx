@@ -10,6 +10,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
 import { aspectReach } from "@/lib/framing";
 import { needsWall, type Assembly, type RunAssembly } from "@/lib/assembly";
+import { DebugPerf } from "./DebugPerf";
 import { ledHex, type WardrobeConfig } from "@/lib/model";
 
 import { clampDt, DRAWER, FIRM, HEAVY, type SceneAnim, SceneAnimContext, SOFT, spring, springFor, SpringVec, step, useSceneAnim } from "./anim";
@@ -953,6 +954,7 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
       <Effects hq={props.hq} rich={!!props.confine} bus={props.bus} />
       <PhotoMode enabled={props.photoOn} bus={props.bus} onStatus={props.onPhoto} maxPixels={props.photoPixels ?? (props.mobile ? 5e5 : 1.4e6)} samples={props.photoSamples ?? (props.mobile ? 160 : 420)} />
       <Capturer captureRef={props.captureRef} countFrames={props.countFrames} bus={props.bus} />
+      <DebugPerf assembly={props.assembly} />
     </>
   );
 }
