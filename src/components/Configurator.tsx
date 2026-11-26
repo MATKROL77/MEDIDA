@@ -382,6 +382,7 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
             onReady={() => setReady(true)}
             captureRef={captureRef}
             zoom={shrink.zoom}
+            visible={shrink.visible}
             framing={portrait ? 0.82 : undefined}
             photo={photo.on}
             onPhoto={photo.onStatus}

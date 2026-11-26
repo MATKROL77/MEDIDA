@@ -244,6 +244,7 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
             onReady={() => setReady(true)}
             captureRef={captureRef}
             zoom={shrink.zoom}
+            visible={shrink.visible}
             framing={portrait ? 0.8 : undefined}
             photo={photo.on}
             onPhoto={photo.onStatus}

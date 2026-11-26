@@ -438,12 +438,15 @@ export function useScrollShrink(
   const [atTop, setAtTop] = useState(true);
   const sizes = useRef({ big: 0, small: 0, width: 0, vh: 0 });
   const zoom = useRef(1);
+  // la parte del alto del lienzo que se ve ahora (el visor achicado muestra la franja del medio)
+  const visible = useRef(1);
   useEffect(() => {
     // lo que viene después del espacio (el panel) tiene alto mínimo para que siempre se pueda achicar
     const els = () => [section.current, spacer.current, canvas.current, follow?.current, spacer.current?.nextElementSibling as HTMLElement | null | undefined];
     if (!enabled) {
       for (const el of els()) el?.removeAttribute("style");
       zoom.current = 1;
+      visible.current = 1;
       return;
     }
     // la barra de direcciones que se esconde al deslizar cambia el alto: solo se recalcula al girar
@@ -474,6 +477,7 @@ export function useScrollShrink(
         cv.style.top = `${(h - big) / 2 - 16 * t}px`;
         cv.style.bottom = "auto";
         zoom.current = shrinkZoom(cv.clientWidth || window.innerWidth, big, h) * (1 - 0.08 * t);
+        visible.current = big > 0 ? h / big : 1;
       }
       if (f) f.style.top = `${h}px`;
       const ex = h > small + 1;
@@ -498,7 +502,7 @@ export function useScrollShrink(
     const { big, small } = sizes.current;
     window.scrollTo({ top: big - small, behavior: "smooth" });
   };
-  return { expanded, atTop, expand, collapse, zoom };
+  return { expanded, atTop, expand, collapse, zoom, visible };
 }
 
 /** el alto del 3D agrandado y chico, en píxeles de la pantalla de ahora */

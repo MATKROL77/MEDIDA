@@ -36,18 +36,13 @@ export const IconTop = ({ className = "size-5" }: P) => (
   </svg>
 );
 /**
- * La vista de atrás: el mueble de espaldas, con su fondo atornillado y el ojo
- * del otro lado. No lleva flecha curva: esa se lee como "Deshacer".
+ * La vista de atrás: el mueble de espaldas, con su fondo en cruz como se
+ * dibuja la placa trasera. No lleva flecha curva: esa se lee como "Deshacer".
  */
 export const IconBack = ({ className = "size-5" }: P) => (
   <svg {...base} className={className}>
-    <rect x="6" y="3.5" width="12" height="13" rx="1" />
-    <path d="M6 10h12" />
-    <circle cx="8.3" cy="5.8" r=".5" fill="currentColor" />
-    <circle cx="15.7" cy="5.8" r=".5" fill="currentColor" />
-    <circle cx="8.3" cy="14.2" r=".5" fill="currentColor" />
-    <circle cx="15.7" cy="14.2" r=".5" fill="currentColor" />
-    <path d="M8.5 20.5c1-1.2 2.2-1.8 3.5-1.8s2.5.6 3.5 1.8" />
+    <rect x="5" y="3.5" width="14" height="17" rx="1.2" />
+    <path d="M5.8 4.3 18.2 19.7M18.2 4.3 5.8 19.7" opacity=".55" />
   </svg>
 );
 export const IconDoor = ({ className = "size-5" }: P) => (

@@ -69,6 +69,12 @@ export type ViewerProps = {
   framing?: number;
   /** acercamiento que cambia en vivo: el visor del teléfono se achica al deslizar sin cambiar el tamaño del lienzo */
   zoom?: { current: number };
+  /**
+   * Qué parte del alto del lienzo se ve (1 = todo): el visor del teléfono,
+   * achicado, muestra solo la franja del medio. Con esto el acercamiento en
+   * vivo nunca deja un mueble alto cortado arriba y abajo.
+   */
+  visible?: { current: number };
   /** fija la calidad, como ?calidad= en la dirección; la herramienta de capturas la cambia en vivo */
   quality?: "alta" | "baja";
   /** cuenta los cuadros dibujados en window.__medidaFrames, para la herramienta de capturas */
@@ -400,7 +406,10 @@ function Centered({ assembly, children }: { assembly: Assembly; children: React.
  * Cámara: vuela suave a cada vista y se reencuadra cuando cambia el tamaño.
  * Si la persona agarra la cámara, el vuelo se corta y manda ella.
  */
-function CameraRig({ assembly, view, intro, sway, framing, minRadius }: { assembly: Assembly; view: ViewerProps["view"]; intro: boolean; sway: boolean; framing: number; minRadius: number }) {
+/** el último encuadre calculado: a qué distancia quedó la cámara y cuánto mide de alto el mueble (m) */
+type FitInfo = { dist: number; height: number };
+
+function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo }: { assembly: Assembly; view: ViewerProps["view"]; intro: boolean; sway: boolean; framing: number; minRadius: number; fitInfo: { current: FitInfo } }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
   const size = useThree((s) => s.size);
@@ -427,6 +436,7 @@ function CameraRig({ assembly, view, intro, sway, framing, minRadius }: { assemb
     const across = Math.max(Math.abs(dir.x), Math.abs(dir.z)) > 0 ? (Math.abs(dir.x) * dims[2] + Math.abs(dir.z) * dims[0]) / Math.hypot(dir.x, dir.z) : dims[0];
     const wide = ((0.5 * Math.max(across, dims[0] * 0.85) * MM) / Math.tan(hfov / 2)) * 1.12 + 0.5 * Math.min(dims[0], dims[2]) * MM;
     dist = Math.max(dist, wide);
+    fitInfo.current = { dist, height: dims[1] * MM };
     const target = new THREE.Vector3(0, dims[1] * 0.46 * MM, 0);
     return { pos: target.clone().addScaledVector(dir.clone().normalize(), dist), target };
   };
@@ -891,11 +901,26 @@ function ShadowGate() {
   return null;
 }
 
-/** el acercamiento en vivo del visor del teléfono (ver `useScrollShrink`) */
-function ViewZoom({ zoom }: { zoom?: { current: number } }) {
+/** del alto que se ve, lo que puede ocupar el mueble: el resto es para el logo arriba y la barra abajo */
+const TALL_SHARE = 0.72;
+
+/**
+ * El acercamiento en vivo del visor del teléfono (ver `useScrollShrink`).
+ * Achicado, el visor muestra solo la franja del medio del lienzo: si el
+ * mueble es alto y angosto (un placard de 60 cm), con el acercamiento pedido
+ * quedaba cortado arriba y abajo. Se acerca lo pedido, pero nunca tanto que
+ * el alto del mueble (según el encuadre, no el pellizco de la persona) se
+ * pase de la franja que se ve.
+ */
+function ViewZoom({ zoom, visible, fitInfo }: { zoom?: { current: number }; visible?: { current: number }; fitInfo: { current: FitInfo } }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   useFrame(() => {
-    const z = zoom?.current ?? 1;
+    let z = zoom?.current ?? 1;
+    const { dist, height } = fitInfo.current;
+    if (visible && dist > 0 && height > 0) {
+      const share = height / (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+      z = Math.min(z, (visible.current * TALL_SHARE) / share);
+    }
     if (Math.abs(camera.zoom - z) < 1e-4) return;
     camera.zoom = z;
     camera.updateProjectionMatrix();
@@ -975,6 +1000,7 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
   const span = Math.max(max[0] - min[0], max[2] - min[2], max[1]);
   const anim = useSceneAnim();
   const gate = useTextureGate(anim, props.intro !== false);
+  const fitInfo = useRef<FitInfo>({ dist: 0, height: 0 });
 
   return (
     <>
@@ -990,11 +1016,11 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
       <SoftShadows size={25} samples={8} focus={0.55} />
       {gate.open && <Wardrobe props={props} kit={kit} hq={props.hq} />}
       {gate.open && <Drawn onDrawn={props.onReady} />}
-      <ViewZoom zoom={props.zoom} />
+      <ViewZoom zoom={props.zoom} visible={props.visible} fitInfo={fitInfo} />
       <ShadowGate />
       {/* el trazado de rayos, las capturas y la calidad fija necesitan cuadros sin parar */}
       <Sleeper keepAwake={props.photoOn || props.awake || !!props.countFrames || !!props.sway} still={props.still} onStill={props.onStill} />
-      {gate.open && <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} />}
+      {gate.open && <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} fitInfo={fitInfo} />}
       <OrbitControls
         makeDefault
         enabled={props.orbit !== "none"}
