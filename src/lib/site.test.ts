@@ -22,7 +22,12 @@ test("cada interés tiene su mensaje, y los tres del pedido están tal cual", ()
   assert.equal(INTERESTS.configurador.message, "Hola, quiero consultar por la implementación de un configurador 3D para mi empresa.");
   assert.equal(INTERESTS.web.message, "Hola, me interesa contratar una página web profesional y quería conocer las opciones.");
   assert.equal(INTERESTS["web-configurador"].message, "Hola, quiero una página web con configuradores de productos integrados.");
-  assert.match(INTERESTS.demo.message, /estuve probando MEDIDA y me interesa tener un configurador de este estilo para mi empresa/);
+  assert.match(INTERESTS.demo.message, /estuve probando la demo y me interesa tener un configurador de este estilo para mi empresa/);
+  assert.equal(INTERESTS.general.message, "Hola, quiero ver cómo funcionaría un configurador 3D con mis productos.");
+  for (const interest of Object.values(INTERESTS)) {
+    // la marca cambió a Umbral_exp: ningún mensaje precargado nombra a MEDIDA
+    assert.doesNotMatch(`${interest.label} ${interest.message} ${interest.subject}`, /MEDIDA/, interest.label);
+  }
   const messages = Object.values(INTERESTS).map((i) => i.message);
   assert.equal(new Set(messages).size, messages.length, "dos intereses comparten mensaje");
 });

@@ -8,7 +8,7 @@ import { trackIntent } from "@/lib/track";
 import { useSite } from "./SiteProvider";
 
 /**
- * Todo botón de contacto comercial con MEDIDA pasa por acá: arma el enlace
+ * Todo botón de contacto comercial del sitio pasa por acá: arma el enlace
  * con el número y el email vigentes y el mensaje del servicio que interesa.
  */
 export function ContactLink({ channel, interest = "general", message, placement, className, children, label }: {

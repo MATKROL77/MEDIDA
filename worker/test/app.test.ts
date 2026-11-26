@@ -112,7 +112,7 @@ test("entrar con el enlace: llega un email, abre sesión y sirve una sola vez", 
   assert.equal((await s.call("POST", "/api/auth/start", { email: "  Ana@Ejemplo.com " })).status, 200);
   assert.equal(s.mails.length, 1);
   assert.equal(s.mails[0].to, "ana@ejemplo.com");
-  assert.equal(s.mails[0].subject, "Tu acceso a MEDIDA");
+  assert.equal(s.mails[0].subject, "Tu acceso a Umbral_exp");
   const link = /https:\/\/medida\.test\/cuenta\/verificar\/#t=([\w-]+)/.exec(s.mails[0].text);
   assert.ok(link, "el email trae el enlace");
   // el valor del enlace va después del #: el navegador no lo manda a ningún servidor al abrirlo
@@ -306,7 +306,7 @@ test("recordatorios: solo si se activan, al día y a los tres días, y nada más
   assert.equal(await processDue(s.deps), 1);
   const first = s.mails.at(-1)!;
   assert.equal(first.to, "ana@ejemplo.com");
-  assert.equal(first.subject, "Tu diseño sigue guardado en MEDIDA");
+  assert.equal(first.subject, "Tu diseño sigue guardado en Umbral_exp");
   assert.match(first.text, /Placard del dormitorio|Placard b/);
   assert.match(first.text, /Tenés 1 diseño más guardados/);
   assert.match(first.text, /Para dejar de recibir recordatorios: https:\/\/medida\.test\/cuenta\//);
@@ -404,7 +404,7 @@ test("notificaciones del navegador: suscripción validada, aviso sin contenido y
 
   // el texto lo pide el navegador con la sesión: no viaja por el servicio de notificaciones
   const notice = await s.call("GET", "/api/push/notice", undefined, cookie);
-  assert.equal(notice.data.notice.title, "Tu diseño sigue guardado en MEDIDA");
+  assert.equal(notice.data.notice.title, "Tu diseño sigue guardado en Umbral_exp");
   assert.equal(notice.data.notice.url, `/mis-disenos/?abrir=${design("a").id}`);
   assert.equal((await s.call("GET", "/api/push/notice")).data.notice, null, "sin sesión no se muestra nada de nadie");
 
@@ -526,7 +526,7 @@ test("empresas: cada una entra a lo suyo y no ve que existen las otras", async (
   assert.equal((await s.call("GET", `/api/panel/${norte.id}`, undefined, surUser)).status, 404, "la empresa de otro no existe para mí");
   assert.equal((await s.call("PUT", `/api/panel/${norte.id}/profile`, { whatsapp: "5491100000000" }, surUser)).status, 404);
   assert.equal((await s.call("GET", `/api/panel/${norte.id}`, undefined, norteUser)).status, 200);
-  assert.equal((await s.call("GET", "/api/panel", undefined, admin)).data.tenants.length, 2, "quien administra MEDIDA ve todas");
+  assert.equal((await s.call("GET", "/api/panel", undefined, admin)).data.tenants.length, 2, "quien administra la plataforma ve todas");
   assert.equal((await s.call("GET", `/api/panel/${sur.id}`)).status, 401);
   assert.equal((await s.call("POST", "/api/admin/tenants", { name: "Otra", slug: "carpinteria-sur", configuratorLimit: 1 }, admin)).status, 409);
   assert.equal((await s.call("POST", "/api/admin/tenants", { name: "Otra", slug: "Mal Slug!", configuratorLimit: 1 }, admin)).status, 400);
@@ -555,7 +555,7 @@ test("empresas: la cantidad de configuradores la fija el plan", async () => {
   assert.equal((await s.call("POST", `/api/panel/${sur.id}/configurators`, { family: "placares", name: "Otro" }, surUser)).status, 200);
 });
 
-test("empresas: el configurador embebido manda la consulta a la empresa, nunca a MEDIDA", async () => {
+test("empresas: el configurador embebido manda la consulta a la empresa, nunca a la plataforma", async () => {
   const { s, sur, norte, surUser, norteUser } = await withTenants();
   const made = await s.call("POST", `/api/panel/${sur.id}/configurators`, { family: "placares", name: "Placares Sur" }, surUser);
   const k = made.data.configurator.id;
@@ -569,7 +569,7 @@ test("empresas: el configurador embebido manda la consulta a la empresa, nunca a
   assert.equal(embed.status, 200);
   assert.deepEqual(embed.data.tenant, { name: "Carpintería Sur", whatsapp: "5491144440000", email: "ventas@sur.test", tagline: "Placares a medida" });
   assert.equal(embed.data.configurator.id, k);
-  assert.ok(!JSON.stringify(embed.data).includes("2324582614"), "no aparece el contacto de MEDIDA");
+  assert.ok(!JSON.stringify(embed.data).includes("2324582614"), "no aparece el contacto de la plataforma");
   assert.equal((await s.call("GET", "/api/public/embed?t=no-existe")).status, 404);
 
   const sent = await s.call("POST", "/api/public/inquiries", { t: "carpinteria-sur", k, channel: "whatsapp", config: { height: 2400 }, summary: { dimensions: "240 × 240 × 60 cm", lines: ["Recto"] }, price: 1_500_000 });
@@ -583,7 +583,7 @@ test("empresas: el configurador embebido manda la consulta a la empresa, nunca a
   assert.deepEqual(panel.usage, [{ configuratorId: k, opens: 1, inquiries: 1 }]);
   // la consulta de un cliente de Sur no aparece en Norte ni en la plataforma
   assert.equal((await s.call("GET", `/api/panel/${norte.id}`, undefined, norteUser)).data.inquiries.length, 0);
-  assert.equal(s.deps.sql.all("SELECT * FROM leads").length, 0, "MEDIDA no se queda con la consulta como oportunidad propia");
+  assert.equal(s.deps.sql.all("SELECT * FROM leads").length, 0, "la plataforma no se queda con la consulta como oportunidad propia");
 
   const id = panel.inquiries[0].id;
   assert.equal((await s.call("PATCH", `/api/panel/${sur.id}/inquiries/${id}`, { status: "cotizada" }, surUser)).status, 200);

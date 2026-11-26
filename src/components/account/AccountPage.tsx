@@ -7,6 +7,7 @@ import { useSite } from "@/components/site/SiteProvider";
 import { deleteAccount, signOut, syncDesigns, updatePrefs, useAccount, type Account } from "@/lib/account";
 import { useDesigns } from "@/lib/designStore";
 import { disablePush, enablePush, pushSupport, type PushSupport } from "@/lib/push";
+import { site } from "@/lib/site";
 
 import { EmailAccess } from "./EmailAccess";
 
@@ -139,7 +140,7 @@ function Signed({ account, saved, emailEnabled }: { account: Account; saved: num
                 : support === "bloqueadas"
                   ? "Las notificaciones de este sitio están bloqueadas en tu navegador. Habilitalas desde su configuración para poder activarlas."
                   : support === "ios_sin_instalar"
-                    ? "En iPhone y iPad, primero agregá MEDIDA a la pantalla de inicio desde el menú Compartir."
+                    ? "En iPhone y iPad, primero agregá este sitio a la pantalla de inicio desde el menú Compartir."
                     : "Este navegador no admite notificaciones."
             }
             checked={account.prefs.remindersPush}
@@ -155,7 +156,7 @@ function Signed({ account, saved, emailEnabled }: { account: Account; saved: num
         </h2>
         <ul className="mt-4 divide-y divide-line border-y border-line">
           <Pref
-            title="Novedades de MEDIDA por email"
+            title={`Novedades de ${site.name} por email`}
             body="Lanzamientos y configuradores nuevos. Es aparte de tu cuenta: apagarlo no cambia nada de lo demás."
             checked={account.prefs.marketing}
             disabled={busy === "marketing"}
@@ -179,7 +180,7 @@ function Signed({ account, saved, emailEnabled }: { account: Account; saved: num
           )}
           {account.isAdmin && (
             <Link href="/admin/" className="btn btn-secondary btn-sm">
-              Administración de MEDIDA
+              Administración del sitio
             </Link>
           )}
         </section>

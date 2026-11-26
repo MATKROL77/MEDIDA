@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { requestAccess, verifyAccess } from "@/lib/account";
 import { ApiError } from "@/lib/api";
-import { isValidEmail } from "@/lib/site";
+import { isValidEmail, site } from "@/lib/site";
 
 const ERRORS: Record<string, string> = {
   email_invalido: "Revisá el email: no parece una dirección válida.",
@@ -120,7 +120,7 @@ export function EmailAccess({ onDone }: { onDone?: (designId: string | null) => 
       </div>
       <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-ink-2">
         <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[var(--color-ink)]" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
-        <span>Quiero recibir novedades de MEDIDA por email. Es opcional y lo podés cambiar cuando quieras.</span>
+        <span>Quiero recibir novedades de {site.name} por email. Es opcional y lo podés cambiar cuando quieras.</span>
       </label>
       {error && (
         <p role="alert" className="text-sm text-accent-strong">

@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { DEFAULT_CONFIG, normalize } from "../src/lib/model.ts";
 import { HERO_FRAMING, HERO_SOFA, HERO_SOFA_FRAMING, HERO_SOFA_FRAMING_PORTRAIT } from "../src/lib/presets.ts";
 import { encodeConfig } from "../src/lib/share.ts";
+import { site } from "../src/lib/site.ts";
 
 const require = createRequire(import.meta.url);
 const load = (name) => {
@@ -170,28 +171,30 @@ if (!only || only.includes("og")) {
     .composite([{ input: await sharp(hero).extract({ left: 0, top: 0, width: 900, height: 630 }).toBuffer(), left: 300, top: 0 }])
     .png()
     .toBuffer();
+  // la marca Umbral_exp, como en el configurador de semirremolques: tres barras, el nombre en Inter 800 y la firma en gris
+  const BARS = `<path d="M14 2h9L11 38H2z"/><path d="M33 2h9L30 38h-9z"/><path d="M52 2h9L49 38h-9z" opacity=".55"/>`;
   const overlay = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
     <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#ece5d8"/><stop offset="0.4" stop-color="#ece5d8"/><stop offset="0.62" stop-color="#ece5d8" stop-opacity="0"/></linearGradient></defs>
     <rect width="1200" height="630" fill="url(#g)"/>
-    <g stroke="#14213d" stroke-width="5" stroke-linecap="round" fill="none"><path d="M72 76v30M140 76v30M72 91h68"/></g>
-    <text x="160" y="103" font-family="Liberation Serif, Times New Roman, serif" font-size="32" letter-spacing="8" fill="#14213d">MEDIDA</text>
-    <text x="72" y="300" font-family="Liberation Serif, Times New Roman, serif" font-size="56" letter-spacing="1" fill="#14213d">TUS PRODUCTOS.</text>
-    <text x="72" y="364" font-family="Liberation Serif, Times New Roman, serif" font-size="56" letter-spacing="1" fill="#14213d">INFINITAS</text>
-    <text x="72" y="428" font-family="Liberation Serif, Times New Roman, serif" font-size="56" letter-spacing="1" fill="#14213d">CONFIGURACIONES.</text>
-    <text x="72" y="502" font-family="Helvetica, Arial, sans-serif" font-size="24" fill="#4a5369">Configuradores 3D para productos a medida</text>
+    <g fill="#14213d" transform="translate(72 74) scale(0.85)">${BARS}</g>
+    <text x="138" y="103" font-family="Inter" font-weight="800" font-size="34" letter-spacing="-0.3" fill="#14213d">${site.name}</text>
+    <text x="72" y="140" font-family="Inter" font-size="19" fill="#6e6a62">By ${site.maker}</text>
+    <text x="72" y="300" font-family="Inter" font-weight="700" font-size="58" letter-spacing="-1.2" fill="#14213d">Tus productos.</text>
+    <text x="72" y="368" font-family="Inter" font-weight="700" font-size="58" letter-spacing="-1.2" fill="#14213d">Infinitas</text>
+    <text x="72" y="436" font-family="Inter" font-weight="700" font-size="58" letter-spacing="-1.2" fill="#14213d">configuraciones.</text>
+    <text x="72" y="506" font-family="Inter" font-size="24" fill="#4a5369">Configuradores 3D para productos a medida</text>
   </svg>`);
   await sharp(canvas).composite([{ input: overlay }]).jpeg({ quality: 86, mozjpeg: true }).toFile(path.join(root, "public/og.jpg"));
 
+  // el ícono: las tres barras en azul sobre el beige del sitio, centradas
+  const ICON_BARS = `<g fill="#14213d" transform="translate(8.4 16.9) scale(0.75)">${BARS}</g>`;
   const icon = (size) =>
-    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64">
-      <rect width="64" height="64" fill="#14213d"/>
-      <path d="M14 20v24M50 20v24M14 32h36" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/>
-    </svg>`);
+    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64"><rect width="64" height="64" fill="#ece4d8"/>${ICON_BARS}</svg>`);
   for (const [name, size] of [["icon-192.png", 192], ["icon-512.png", 512]]) await sharp(icon(size)).png().toFile(path.join(root, "public", name));
   await sharp(icon(180)).png().toFile(path.join(root, "src/app/apple-icon.png"));
   await writeFile(
     path.join(root, "src/app/icon.svg"),
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#14213d"/><path d="M14 20v24M50 20v24M14 32h36" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/></svg>\n`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#ece4d8"/>${ICON_BARS}</svg>\n`,
   );
   console.log("og.jpg, íconos");
 }

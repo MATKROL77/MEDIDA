@@ -29,7 +29,7 @@ export default function ConfiguratorsPage() {
           ))}
         </div>
         <p className="mt-10 max-w-3xl border-t border-line pt-6 text-sm leading-relaxed text-ink-2">
-          Son demostraciones: los precios son de muestra y MEDIDA es el software, no una fábrica de muebles. En el sitio de un fabricante, cada configurador lleva sus
+          Son demostraciones: los precios son de muestra y lo que ofrezco es el software, no una fábrica de muebles. En el sitio de un fabricante, cada configurador lleva sus
           medidas, sus materiales y sus precios, y la consulta le llega a esa empresa. El de placares es el más completo: suma despiece dibujado, plano de corte y PDF
           para el taller.
         </p>

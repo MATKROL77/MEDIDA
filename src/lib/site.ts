@@ -2,7 +2,7 @@
  * Identidad de la marca (Umbral_exp) y contacto comercial.
  *
  * Es el único lugar donde viven el número de WhatsApp y el email de quien
- * vende MEDIDA. Todo botón de contacto sale de acá. Los valores de `contact`
+ * vende los configuradores. Todo botón de contacto sale de acá. Los valores de `contact`
  * son los de partida: el panel de administración los puede cambiar sin tocar
  * código, y el sitio toma el valor guardado cuando carga (ver SiteProvider).
  */
@@ -38,9 +38,9 @@ export const defaultContact: Contact = {
  */
 export const INTERESTS = {
   general: {
-    label: "Conocer MEDIDA",
-    message: "Hola, quiero conocer MEDIDA y ver cómo funcionaría con los productos de mi empresa.",
-    subject: "Consulta sobre MEDIDA",
+    label: "Una consulta general",
+    message: "Hola, quiero ver cómo funcionaría un configurador 3D con mis productos.",
+    subject: "Consulta sobre configuradores 3D",
   },
   configurador: {
     label: "Un configurador para mi web",
@@ -59,19 +59,19 @@ export const INTERESTS = {
   },
   plataforma: {
     label: "Varios configuradores",
-    message: "Hola, quiero consultar por la plataforma de MEDIDA para tener varios configuradores de distintas familias de productos.",
+    message: "Hola, quiero consultar por la plataforma para tener varios configuradores de distintas familias de productos.",
     subject: "Plataforma de configuradores",
   },
   demo: {
     label: "Un configurador como la demo",
     message:
-      "Hola, estuve probando MEDIDA y me interesa tener un configurador de este estilo para mi empresa. ¿Podemos hablar sobre cómo implementarlo?",
+      "Hola, estuve probando la demo y me interesa tener un configurador de este estilo para mi empresa. ¿Podemos hablar sobre cómo implementarlo?",
     subject: "Quiero un configurador como la demo",
   },
   demostracion: {
     label: "Una demostración personalizada",
-    message: "Hola, quiero pedir una demostración personalizada de MEDIDA con los productos de mi empresa.",
-    subject: "Demostración personalizada de MEDIDA",
+    message: "Hola, quiero pedir una demostración personalizada con los productos de mi empresa.",
+    subject: "Demostración personalizada",
   },
 } as const;
 
@@ -115,7 +115,7 @@ export function mailtoLink(email: string | null, subject: string, body: string):
 
 export type ContactChannel = "whatsapp" | "email";
 
-/** el enlace de contacto comercial de MEDIDA para un interés y un canal */
+/** el enlace de contacto comercial del sitio para un interés y un canal */
 export function contactLink(contact: Contact, channel: ContactChannel, interest: Interest, message?: string): string {
   const preset = INTERESTS[interest];
   const text = message ?? preset.message;

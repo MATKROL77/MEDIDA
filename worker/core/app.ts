@@ -1,5 +1,5 @@
 /**
- * La API de MEDIDA. Todo lo que el sitio le pide al servidor entra por acá.
+ * La API del sitio. Todo lo que el sitio le pide al servidor entra por acá.
  *
  * Es una sola función, `handle`, que recibe el pedido y lo que necesita de
  * afuera (`Deps`). No sabe si corre en Cloudflare o en una prueba.
