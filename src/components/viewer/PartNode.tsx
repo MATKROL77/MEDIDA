@@ -12,7 +12,7 @@ import type { Part } from "@/lib/assembly";
 
 import { BOUNCY, clampDt, doorProgress, FIRM, FLY, spring, springFor, SpringVec, step, useSceneAnim } from "./anim";
 import { buildGarment, garmentKey } from "./garments";
-import { touch } from "./batching";
+import { touch, type BatchAs } from "./batching";
 import { stripOrientation, stripShape, updateWashGeometry, washMaterial } from "./ledWash";
 import type { MaterialKit } from "./materials";
 import { dressWith, meterUvs, photoSet, tintFor, type PhotoId } from "./photo";
@@ -1077,6 +1077,64 @@ const CLOTH: Record<string, { photo: PhotoId; normal: number; roughness: number;
   jean: { photo: "tela-lino", normal: 1.6, roughness: 0.98, sheen: 0.15, sheenRoughness: 0.7, grain: true },
 };
 
+/** cuánto se aclara el color de una tela con trama pintada: la foto de la trama es más oscura que el blanco */
+const GRAIN_LIFT = 1 / Math.pow(205 / 255, 2.2);
+
+/**
+ * El material de una tela para dibujar en tanda: el mismo que el de cada
+ * prenda (ver "cloth:" en `tinted`), pero blanco; el color de la prenda llega
+ * por instancia y multiplica el color de la tela, como el color propio de cada
+ * prenda multiplicaba antes. El brillo rasante también toma el color de la
+ * prenda, aclarado igual que antes.
+ */
+const clothBatches = new Map<string, THREE.MeshPhysicalMaterial>();
+function clothBatch(weave: string, plain: boolean): THREE.MeshPhysicalMaterial {
+  const id = `${weave}:${plain ? 1 : 0}`;
+  let m = clothBatches.get(id);
+  if (m) return m;
+  const look = CLOTH[weave] ?? CLOTH.lino;
+  const cloth = new THREE.MeshPhysicalMaterial({
+    color: "#ffffff",
+    roughness: look.roughness,
+    envMapIntensity: 0.35,
+    sheen: plain ? 0.12 : look.sheen,
+    sheenRoughness: look.sheenRoughness,
+    sheenColor: "#ffffff",
+    vertexColors: true,
+  });
+  cloth.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vClothTint;")
+      .replace(
+        "#include <color_vertex>",
+        `#include <color_vertex>
+        #ifdef USE_BATCHING_COLOR
+          vClothTint = getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb;
+        #else
+          vClothTint = vec3( 1.0 );
+        #endif`,
+      );
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vClothTint;").replace(
+      "#include <lights_physical_fragment>",
+      `#include <lights_physical_fragment>
+      #ifdef USE_SHEEN
+        material.sheenColor *= mix( vClothTint, vec3( 1.0 ), 0.25 );
+      #endif`,
+    );
+  };
+  cloth.customProgramCacheKey = () => "medida-cloth-batch";
+  m = dressWith(cloth, look.photo, { normalScale: look.normal, roughness: look.roughness, tint: look.grain ? new THREE.Color(GRAIN_LIFT, GRAIN_LIFT, GRAIN_LIFT) : undefined });
+  if (!look.grain)
+    photoSet(look.photo)
+      .then(() => {
+        cloth.map = null;
+        cloth.needsUpdate = true;
+      })
+      .catch(() => {});
+  clothBatches.set(id, m);
+  return m;
+}
+
 const tints = new Map<string, THREE.MeshStandardMaterial>();
 /** color liso para la ambientación ("tint:#rrggbb" o "gloss:#rrggbb"); se comparte entre piezas */
 function tinted(spec: string): THREE.MeshStandardMaterial {
@@ -1106,7 +1164,11 @@ function tinted(spec: string): THREE.MeshStandardMaterial {
         sheenColor: new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.25),
         vertexColors: true,
       });
-      m = dressWith(cloth, look.photo, { normalScale: look.normal, roughness: look.roughness, tint: look.grain ? new THREE.Color(color).multiplyScalar(1 / Math.pow(205 / 255, 2.2)) : undefined });
+      m = dressWith(cloth, look.photo, { normalScale: look.normal, roughness: look.roughness, tint: look.grain ? new THREE.Color(color).multiplyScalar(GRAIN_LIFT) : undefined });
+      // en el 3D rápido toda la ropa de una misma tela va en una sola tanda, con el color de cada
+      // prenda por instancia (ver clothBatch); el modo foto sigue usando este material
+      const as: BatchAs = { material: clothBatch(weave in CLOTH ? weave : "lino", plain), color: new THREE.Color(color) };
+      m.userData.batchAs = as;
       // las telas lisas (una camisa, una remera) no llevan la trama pintada, solo su relieve:
       // de lejos el grano de la foto se ve como motas
       if (!look.grain)
