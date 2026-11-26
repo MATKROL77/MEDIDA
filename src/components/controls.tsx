@@ -541,10 +541,13 @@ export function LoadingVeil({ show }: { show: boolean }) {
       aria-hidden={!show}
       className={`pointer-events-none absolute inset-0 grid place-items-center bg-[#f0efed] transition-opacity duration-500 ${show ? "opacity-100" : "opacity-0"}`}
     >
-      <div role="status" className="flex flex-col items-center gap-3 text-sm text-ink-2">
-        <span className="size-8 animate-spin rounded-full border-2 border-navy/15 border-t-navy motion-reduce:animate-none" aria-hidden />
-        {show && <span>Preparando el 3D…</span>}
-      </div>
+      {/* la ruedita se saca apenas el 3D está: una animación que sigue girando escondida cuesta cuadros */}
+      {show && (
+        <div role="status" className="flex flex-col items-center gap-3 text-sm text-ink-2">
+          <span className="size-8 animate-spin rounded-full border-2 border-navy/15 border-t-navy motion-reduce:animate-none" aria-hidden />
+          <span>Preparando el 3D…</span>
+        </div>
+      )}
     </div>
   );
 }
