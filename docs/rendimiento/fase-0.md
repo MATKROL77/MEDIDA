@@ -50,6 +50,11 @@ medir en una PC.
 - todas las acciones se ejecutaron;
 - cuadro más largo: arrastre del ancho, 3,9 s (dibujo por software).
 
+Lo que no depende de la placa sí vale desde acá. Placard por defecto, quieto:
+**501 draw calls y 141 k triángulos** por cuadro (contando todas las pasadas
+del post-procesado y de las sombras). El objetivo de la fase 1 es menos de 150
+con 10 módulos y decoración.
+
 La corrida completa (7 configuradores × 2 perfiles) queda en
 `bench/results-*.json`.
 
