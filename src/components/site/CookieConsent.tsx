@@ -68,7 +68,7 @@ export function CookieConsent() {
           <div className="mx-auto flex max-w-[90rem] flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:gap-6 sm:px-6">
             <p className="flex-1 text-[0.8rem] leading-snug text-ink-2 sm:text-sm">
               <span className="font-semibold text-ink">Cookies.</span> Este sitio guarda en tu dispositivo lo necesario para funcionar y, si aceptás, mide de forma
-              anónima qué botones de contacto se usan.{" "}
+              anónima qué botones se usan.{" "}
               <Link href="/cookies/" className="whitespace-nowrap underline underline-offset-2 hover:text-ink">
                 Más información
               </Link>

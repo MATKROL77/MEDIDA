@@ -21,7 +21,7 @@ export function Footer() {
     <footer className="border-t border-line bg-paper">
       <div className="wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
-          <Link href="/" aria-label={`${site.name}, inicio`} className="-ml-1 inline-flex rounded-md px-1 py-1">
+          <Link href="/" aria-label={`${site.name}, inicio`} className="-ml-1 inline-flex min-h-10 items-center rounded-md px-1">
             <Logo />
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-2">{site.tagline}. Tus clientes configuran el producto y te llega la consulta completa.</p>
@@ -84,7 +84,7 @@ export function Footer() {
       <div className="border-t border-line">
         <div className="wrap flex flex-col gap-3 py-6 text-xs text-ink-2 sm:flex-row sm:items-center sm:justify-between">
           <p>
-            {site.name} · hecho por {site.maker} en {site.makerCity}
+            {site.name} · hecho por {site.maker} en {site.makerCity.split(",")[0]}
           </p>
           <ul className="-my-2 flex flex-wrap gap-x-5">
             <li>
