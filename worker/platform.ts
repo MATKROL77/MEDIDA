@@ -1,5 +1,5 @@
 /**
- * El servidor de MEDIDA en Cloudflare: un Durable Object con su base SQLite.
+ * El servidor del sitio en Cloudflare: un Durable Object con su base SQLite.
  *
  * Guarda las cuentas, los diseños sincronizados, los consentimientos, los
  * clics de contacto, el contacto vigente y la lista de empresas. Los datos de
@@ -8,7 +8,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 
-import { defaultContact } from "../src/lib/site.ts";
+import { defaultContact, site } from "../src/lib/site.ts";
 import { handle } from "./core/app.ts";
 import { pushRequest, vapidKeys } from "./core/push.ts";
 import { arm, processDue, purge } from "./core/reminders.ts";
@@ -23,7 +23,7 @@ export type Env = {
   TENANT: DurableObjectNamespace<TenantDO>;
   /** emails con acceso al panel de administración, separados por coma */
   ADMIN_EMAILS?: string;
-  /** remitente de los emails: "MEDIDA <acceso@tu-dominio.com>" */
+  /** remitente de los emails: "Umbral_exp <acceso@tu-dominio.com>" */
   EMAIL_FROM?: string;
   /** secreto: la clave del proveedor de email (Resend) */
   RESEND_API_KEY?: string;
@@ -87,7 +87,7 @@ export class PlatformDO extends DurableObject<Env> {
         method: "POST",
         headers: { authorization: `Bearer ${this.env.RESEND_API_KEY}`, "content-type": "application/json" },
         // sin dominio propio, Resend solo deja escribirle al dueño de la cuenta desde su dirección de prueba
-        body: JSON.stringify({ from: this.env.EMAIL_FROM || "MEDIDA <onboarding@resend.dev>", to: [mail.to], subject: mail.subject, text: mail.text, html: mail.html }),
+        body: JSON.stringify({ from: this.env.EMAIL_FROM || `${site.name} <onboarding@resend.dev>`, to: [mail.to], subject: mail.subject, text: mail.text, html: mail.html }),
       });
       if (!res.ok) console.error("el proveedor de email respondió", res.status, await res.text());
       return res.ok;

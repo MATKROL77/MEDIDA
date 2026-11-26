@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { forgetSiteCache } from "@/components/site/SiteProvider";
 import { ApiError, api } from "@/lib/api";
-import { INTERESTS, defaultContact, formatWhatsapp } from "@/lib/site";
+import { INTERESTS, defaultContact, formatWhatsapp, site } from "@/lib/site";
 
 import { Gate, fmtDate } from "./Gate";
 
@@ -62,7 +62,7 @@ function Admin() {
     <div className="wrap space-y-14 pb-24 pt-12 sm:pt-16">
       <header>
         <p className="eyebrow">Administración</p>
-        <h1 className="display-lg mt-4">MEDIDA por dentro.</h1>
+        <h1 className="display-lg mt-4">{site.name} por dentro.</h1>
         {note && (
           <p role="status" className="mt-5 rounded-2xl bg-paper px-4 py-3 text-sm">
             {note}

@@ -6,7 +6,7 @@ import { defaultContact, site } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Términos de uso",
-  description: "Las condiciones para usar el sitio y los configuradores de demostración de MEDIDA.",
+  description: `Las condiciones para usar el sitio y los configuradores de demostración de ${site.name}.`,
   alternates: { canonical: "/terminos/" },
 };
 
@@ -14,10 +14,10 @@ export default function TermsPage() {
   const email = defaultContact.email;
   return (
     <LegalPage title="Términos de uso" lead="Las condiciones para usar este sitio y sus configuradores de demostración. Si no estás de acuerdo con alguna, no uses el sitio.">
-      <h2>Qué es MEDIDA</h2>
+      <h2>Qué es {site.name}</h2>
       <p>
-        MEDIDA es un software de configuradores 3D de productos a medida, desarrollado por {site.maker} en {site.makerCity}, Argentina. MEDIDA no fabrica ni vende
-        muebles.
+        {site.name} es la marca con la que {site.maker} desarrolla, en {site.makerCity}, Argentina, software de configuradores 3D de productos a medida.{" "}
+        {site.name} no fabrica ni vende muebles.
       </p>
 
       <h2>Los configuradores de demostración</h2>
@@ -41,8 +41,8 @@ export default function TermsPage() {
 
       <h2>Configuradores de empresas</h2>
       <p>
-        Cuando un fabricante usa MEDIDA en su propio sitio, la relación comercial es entre vos y ese fabricante: los precios, plazos, garantías y la atención son
-        responsabilidad suya. MEDIDA provee la herramienta y no interviene en esa operación.
+        Cuando un fabricante usa uno de estos configuradores en su propio sitio, la relación comercial es entre vos y ese fabricante: los precios, plazos, garantías y la atención son
+        responsabilidad suya. {site.name} provee la herramienta y no interviene en esa operación.
       </p>
 
       <h2>Tu cuenta</h2>
@@ -60,14 +60,14 @@ export default function TermsPage() {
 
       <h2>Propiedad intelectual</h2>
       <p>
-        El software, el diseño del sitio, la marca MEDIDA y sus textos pertenecen a su autor. Los diseños que armás con el configurador son tuyos: podés usarlos,
+        El software, el diseño del sitio, la marca {site.name} y sus textos pertenecen a su autor. Los diseños que armás con el configurador son tuyos: podés usarlos,
         compartirlos y llevárselos a quien quieras.
       </p>
 
       <h2>Disponibilidad y responsabilidad</h2>
       <p>
         El sitio se ofrece tal como está. Se hace lo razonable para que funcione bien y para cuidar lo que guardás, pero no se garantiza que esté disponible sin
-        interrupciones ni que los cálculos de la demostración estén libres de errores. En la medida en que la ley lo permita, MEDIDA no responde por los daños que
+        interrupciones ni que los cálculos de la demostración estén libres de errores. En la medida en que la ley lo permita, {site.maker} no responde por los daños que
         resulten de fabricar a partir de una demostración sin la verificación de un profesional. Nada de esto limita los derechos que la ley les reconoce a los
         consumidores.
       </p>

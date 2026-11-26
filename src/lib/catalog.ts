@@ -9,6 +9,8 @@
  * usar el cálculo en una cotización real.
  */
 
+import { site } from "./site.ts";
+
 export type Material = {
   id: string;
   name: string;
@@ -24,7 +26,8 @@ export type HandleType = "bar" | "knob" | "none";
 
 export const catalog = {
   brand: {
-    name: "MEDIDA",
+    // la demo no representa a ningún fabricante: lleva la marca del sitio
+    name: site.name,
     tagline: "Placares y vestidores a medida",
     city: "Pilar, Buenos Aires",
     demo: false,

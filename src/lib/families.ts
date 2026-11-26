@@ -1,5 +1,5 @@
 /**
- * Familias de producto de MEDIDA.
+ * Familias de producto de los configuradores.
  *
  * `demo` quiere decir que hay un configurador funcionando que se puede probar
  * hoy. `desarrollo` quiere decir que todavía no existe: se muestra para contar

@@ -6,17 +6,17 @@ import { defaultContact, site } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Política de privacidad",
-  description: "Qué datos trata MEDIDA, para qué, con quién los comparte y cómo ejercer tus derechos.",
+  description: `Qué datos trata ${site.name}, para qué, con quién los comparte y cómo ejercer tus derechos.`,
   alternates: { canonical: "/privacidad/" },
 };
 
 export default function PrivacyPage() {
   const email = defaultContact.email;
   return (
-    <LegalPage title="Política de privacidad" lead="MEDIDA se puede usar sin registrarse y sin dejar ningún dato personal. Esta página explica qué pasa con tus datos cuando decidís dejar alguno.">
+    <LegalPage title="Política de privacidad" lead="Este sitio se puede usar sin registrarse y sin dejar ningún dato personal. Esta página explica qué pasa con tus datos cuando decidís dejar alguno.">
       <h2>Quién es responsable</h2>
       <p>
-        El responsable de los datos es {site.maker}, con domicilio en {site.makerCity}, Argentina. Para cualquier consulta sobre privacidad escribí a{" "}
+        El responsable de los datos es {site.maker}, que publica este sitio con la marca {site.name}, con domicilio en {site.makerCity}, Argentina. Para cualquier consulta sobre privacidad escribí a{" "}
         <a href={`mailto:${email}`}>{email}</a>.
       </p>
 
@@ -59,18 +59,18 @@ export default function PrivacyPage() {
             <td>Tu dirección IP</td>
             <td>En cada visita</td>
             <td>
-              La procesa el servicio de alojamiento para entregarte el sitio. MEDIDA guarda por un máximo de una hora un derivado irreversible, únicamente para frenar
+              La procesa el servicio de alojamiento para entregarte el sitio. El sitio guarda por un máximo de una hora un derivado irreversible, únicamente para frenar
               abusos (por ejemplo, pedidos masivos de enlaces de acceso).
             </td>
           </tr>
         </tbody>
       </table>
       <p>
-        Cuando escribís por WhatsApp o por email, esa conversación ocurre en esos servicios y no en MEDIDA. Abrir WhatsApp desde un botón del sitio no le manda ningún
-        dato tuyo a MEDIDA.
+        Cuando escribís por WhatsApp o por email, esa conversación ocurre en esos servicios y no en este sitio. Abrir WhatsApp desde un botón del sitio no le manda ningún
+        dato tuyo a este sitio.
       </p>
 
-      <h2>Lo que MEDIDA no hace</h2>
+      <h2>Lo que este sitio no hace</h2>
       <ul>
         <li>No vende ni alquila datos personales.</li>
         <li>No usa publicidad de terceros ni rastreadores de redes sociales.</li>
@@ -103,8 +103,8 @@ export default function PrivacyPage() {
 
       <h2>Cuando usás el configurador de una empresa</h2>
       <p>
-        Si armás un producto en el sitio de un fabricante que usa MEDIDA, la consulta que mandás la recibe esa empresa, que es responsable de lo que haga con ella. MEDIDA
-        guarda esa consulta como proveedor de la empresa y no la usa para ofrecerte sus propios servicios.
+        Si armás un producto en el sitio de un fabricante que usa uno de estos configuradores, la consulta que mandás la recibe esa empresa, que es responsable de lo que
+        haga con ella. {site.maker} guarda esa consulta como proveedor de la empresa y no la usa para ofrecerte sus propios servicios.
       </p>
 
       <h2>Cuánto tiempo se guardan</h2>
@@ -131,7 +131,7 @@ export default function PrivacyPage() {
       </p>
 
       <h2>Menores de edad</h2>
-      <p>MEDIDA no está dirigida a menores de edad y no recopila a sabiendas datos de menores.</p>
+      <p>Este sitio no está dirigido a menores de edad y no recopila a sabiendas datos de menores.</p>
 
       <h2>Cambios en esta política</h2>
       <p>

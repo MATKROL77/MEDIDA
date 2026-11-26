@@ -1,5 +1,5 @@
 /*
- * Notificaciones de MEDIDA. El aviso llega sin contenido: el texto se le pide
+ * Notificaciones del sitio. El aviso llega sin contenido: el texto se le pide
  * al servidor con la sesión de la persona, así no pasa por terceros.
  */
 self.addEventListener("push", (event) => {
@@ -12,7 +12,7 @@ self.addEventListener("push", (event) => {
       } catch {
         // sin conexión se muestra el aviso genérico
       }
-      await self.registration.showNotification(notice?.title ?? "Tu diseño sigue guardado en MEDIDA", {
+      await self.registration.showNotification(notice?.title ?? "Tu diseño sigue guardado en Umbral_exp", {
         body: notice?.body ?? "Podés seguir editándolo cuando quieras.",
         icon: "/icon-192.png",
         badge: "/icon-192.png",

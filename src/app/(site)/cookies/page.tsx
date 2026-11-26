@@ -3,10 +3,11 @@ import Link from "next/link";
 
 import { CookiePreferencesButton } from "@/components/site/CookiePreferencesButton";
 import { LegalPage } from "@/components/site/Legal";
+import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Política de cookies",
-  description: "Qué guarda MEDIDA en tu dispositivo, qué es necesario, qué es opcional y cómo cambiar tu elección.",
+  description: "Qué guarda este sitio en tu dispositivo, qué es necesario, qué es opcional y cómo cambiar tu elección.",
   alternates: { canonical: "/cookies/" },
 };
 
@@ -14,7 +15,7 @@ export default function CookiesPage() {
   return (
     <LegalPage
       title="Política de cookies"
-      lead="MEDIDA guarda muy pocas cosas en tu dispositivo. Lo necesario para funcionar no se pregunta; lo opcional está apagado hasta que lo aceptás, y rechazarlo no te limita nada."
+      lead="Este sitio guarda muy pocas cosas en tu dispositivo. Lo necesario para funcionar no se pregunta; lo opcional está apagado hasta que lo aceptás, y rechazarlo no te limita nada."
     >
       <p>
         <CookiePreferencesButton />
@@ -28,6 +29,9 @@ export default function CookiesPage() {
 
       <h2>Necesarias</h2>
       <p>Hacen que el sitio funcione y guardan lo que vos pediste guardar. No se pueden apagar desde el sitio, pero sí borrar desde tu navegador.</p>
+      <p>
+        Los nombres empiezan con «medida» porque así se llamaba el sitio antes de pasar a {site.name}. Se dejaron igual para que no pierdas lo que ya tenías guardado.
+      </p>
       <table>
         <thead>
           <tr>
@@ -79,13 +83,13 @@ export default function CookiesPage() {
 
       <h2>Medición (opcional)</h2>
       <p>
-        Si la aceptás, MEDIDA cuenta cuántas veces se toca cada botón de contacto (WhatsApp o email), desde qué página y cuándo. No usa cookies para esto, no te
+        Si la aceptás, el sitio cuenta cuántas veces se toca cada botón de contacto (WhatsApp o email), desde qué página y cuándo. No usa cookies para esto, no te
         identifica, no sigue tu navegación y no comparte nada con terceros. Sirve para saber qué parte del sitio genera consultas. Abrir WhatsApp se anota como un clic,
         no como un mensaje enviado.
       </p>
 
       <h2>Publicidad (opcional)</h2>
-      <p>Hoy MEDIDA no usa cookies publicitarias ni de redes sociales. Tu elección se guarda igual, para respetarla si en el futuro se suma alguna.</p>
+      <p>Hoy este sitio no usa cookies publicitarias ni de redes sociales. Tu elección se guarda igual, para respetarla si en el futuro se suma alguna.</p>
 
       <h2>Cómo cambiar tu elección</h2>
       <p>

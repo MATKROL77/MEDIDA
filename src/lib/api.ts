@@ -1,5 +1,5 @@
 /**
- * Llamadas al servidor de MEDIDA (el Worker de Cloudflare, bajo /api).
+ * Llamadas al servidor del sitio (el Worker de Cloudflare, bajo /api).
  * En desarrollo puede vivir en otro puerto: NEXT_PUBLIC_API_BASE.
  */
 

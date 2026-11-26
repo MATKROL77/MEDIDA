@@ -29,7 +29,7 @@ export const SERVICES: Service[] = [
     audience: "Para fabricantes, carpinterías y comercios que ya tienen página y quieren que sus clientes armen el producto ahí mismo.",
     includes: [
       { title: "Tus productos y tus reglas", body: "Medidas mínimas y máximas, módulos, materiales y terminaciones según lo que de verdad fabricás." },
-      { title: "Tu marca", body: "Tu nombre, tus colores y tu contacto. La consulta le llega a tu empresa, no a MEDIDA." },
+      { title: "Tu marca", body: "Tu nombre, tus colores y tu contacto. La consulta le llega a tu empresa, no a mí." },
       { title: "Integración en tu página", body: "Se inserta en tu sitio con un bloque de código o queda en un enlace propio para compartir en redes." },
       { title: "La consulta completa", body: "Cada consulta llega con las medidas, los materiales, los módulos y un enlace que abre el mismo diseño." },
     ],

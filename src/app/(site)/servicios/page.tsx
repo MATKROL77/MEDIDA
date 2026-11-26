@@ -19,7 +19,7 @@ export default function ServicesPage() {
       <PageHero
         eyebrow="Para empresas"
         title="Que tus clientes armen el producto. A vos te llega la consulta lista."
-        lead="MEDIDA es para fabricantes, carpinterías y comercios que venden a medida. Podés sumar un configurador a tu página, pedir la página entera o administrar varios configuradores desde una cuenta."
+        lead="Los configuradores son para fabricantes, carpinterías y comercios que venden a medida. Podés sumar un configurador a tu página, pedir la página entera o administrar varios configuradores desde una cuenta."
       >
         <ContactLink channel="whatsapp" interest="demostracion" placement="servicios" className="btn btn-primary">
           <IconWhatsapp />

@@ -308,7 +308,7 @@ function DesignCard({ design: d, now }: { design: SavedDesign; now: number }) {
 }
 
 /**
- * La consulta conjunta. En la demo de MEDIDA no hay fabricante a quien
+ * La consulta conjunta. En la demo del sitio no hay fabricante a quien
  * mandarla: la persona la comparte con quien quiera, y si lo que busca es un
  * configurador para su empresa, eso es otra conversación.
  */
@@ -327,7 +327,7 @@ function InquirySheet({ designs, onClose }: { designs: SavedDesign[]; onClose: (
   };
 
   return (
-    <Sheet title="Tu consulta conjunta" eyebrow="Demostración de MEDIDA" onClose={onClose} wide>
+    <Sheet title="Tu consulta conjunta" eyebrow="Demostración" onClose={onClose} wide>
       <ol className="mt-5 divide-y divide-line border-y border-line">
         {designs.map((d) => (
           <li key={d.id} className="flex gap-4 py-3.5">
@@ -345,7 +345,7 @@ function InquirySheet({ designs, onClose }: { designs: SavedDesign[]; onClose: (
       </ol>
 
       <p className="mt-5 rounded-2xl bg-accent-soft px-4 py-3 text-sm leading-relaxed text-accent-strong">
-        <strong className="font-semibold">Esto es una demostración.</strong> MEDIDA es el software del configurador, no una fábrica: no hay un taller asociado que reciba esta
+        <strong className="font-semibold">Esto es una demostración.</strong> Lo que ves es el software del configurador, no una fábrica: no hay un taller asociado que reciba esta
         consulta, y los precios son de muestra. Podés mandársela a quien vos elijas.
       </p>
 
@@ -366,7 +366,7 @@ function InquirySheet({ designs, onClose }: { designs: SavedDesign[]; onClose: (
 
       <div className="mt-6 border-t border-line pt-5">
         <p className="text-sm font-semibold">¿Tenés una empresa?</p>
-        <p className="mt-1 text-sm leading-relaxed text-ink-2">Con MEDIDA en tu web, las consultas como esta te llegan a vos, con cada mueble ya configurado.</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-2">Con un configurador en tu web, las consultas como esta te llegan a vos, con cada mueble ya configurado.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <ContactLink channel="whatsapp" interest="demo" placement="carrito" className="btn btn-whatsapp btn-sm">
             <IconWhatsapp width={15} height={15} />

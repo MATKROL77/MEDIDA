@@ -1,5 +1,5 @@
 /**
- * Tablas de la plataforma (MEDIDA y sus visitantes) y de cada empresa.
+ * Tablas de la plataforma (el sitio y sus visitantes) y de cada empresa.
  *
  * Cada empresa tiene su propia base, en su propio Durable Object: sus
  * configuradores, las consultas de sus clientes y su uso no comparten

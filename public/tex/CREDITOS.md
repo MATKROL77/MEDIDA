@@ -19,8 +19,8 @@ Las genera `scripts/textures.mjs`.
 | tela-lana | [Poly Wool Herringbone](https://polyhaven.com/a/poly_wool_herringbone) | colormass, Rico Cilliers |
 | tela-cuero | [Brown Leather](https://polyhaven.com/a/brown_leather) | Rob Tuytel |
 | piedra | [Marble 01](https://polyhaven.com/a/marble_01) | Rob Tuytel |
-| melamina | Calculada por `scripts/textures.mjs` (ruido, sin foto) | MEDIDA |
-| metal-cepillado | Calculada por `scripts/textures.mjs` (ruido, sin foto) | MEDIDA |
+| melamina | Calculada por `scripts/textures.mjs` (ruido, sin foto) | Umbral_exp (antes MEDIDA) |
+| metal-cepillado | Calculada por `scripts/textures.mjs` (ruido, sin foto) | Umbral_exp (antes MEDIDA) |
 
 ## Además
 
