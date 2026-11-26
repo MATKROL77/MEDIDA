@@ -12,45 +12,163 @@ import type { Part } from "@/lib/assembly";
 
 import { BOUNCY, clampDt, doorProgress, FIRM, FLY, spring, springFor, SpringVec, step, useSceneAnim } from "./anim";
 import { garmentGeometry } from "./garments";
-import { stripOrientation, stripShape, washGeometry, washMaterial } from "./ledWash";
+import { touch } from "./batching";
+import { stripOrientation, stripShape, updateWashGeometry, washMaterial } from "./ledWash";
 import type { MaterialKit } from "./materials";
 import { dressWith, meterUvs, photoSet, tintFor, type PhotoId } from "./photo";
 
 export const MM = 0.001;
 
-// geometrías unitarias compartidas: cada pieza es una de estas escalada
+// geometrías unitarias compartidas: cada pieza es una de estas escalada. Van sin índice,
+// como las placas: así comparten la tanda de su material (ver batching.ts)
 let shared: {
-  box: THREE.BoxGeometry;
+  box: THREE.BufferGeometry;
   soft: THREE.BufferGeometry;
   puff: THREE.BufferGeometry;
   cyl: THREE.BufferGeometry;
   cone: THREE.BufferGeometry;
   shade: THREE.BufferGeometry;
-  plane: THREE.PlaneGeometry;
-  sphere: THREE.SphereGeometry;
-  quarterLeft: THREE.CylinderGeometry;
-  quarterRight: THREE.CylinderGeometry;
+  plane: THREE.BufferGeometry;
+  sphere: THREE.BufferGeometry;
+  quarterLeft: THREE.BufferGeometry;
+  quarterRight: THREE.BufferGeometry;
 } | null = null;
+function flat(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (!g.index) return g;
+  const out = g.toNonIndexed();
+  g.dispose();
+  return out;
+}
 function geometries() {
   if (!shared) {
     shared = {
-      box: new THREE.BoxGeometry(1, 1, 1),
-      soft: new RoundedBoxGeometry(1, 1, 1, 5, 0.13),
+      box: flat(new THREE.BoxGeometry(1, 1, 1)),
+      soft: flat(new RoundedBoxGeometry(1, 1, 1, 5, 0.13)),
       // almohadón inflado: casi una píldora
-      puff: new RoundedBoxGeometry(1, 1, 1, 8, 0.34),
-      cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 40),
+      puff: flat(new RoundedBoxGeometry(1, 1, 1, 8, 0.34)),
+      cyl: flat(new THREE.CylinderGeometry(0.5, 0.5, 1, 40)),
       // pata cónica: más fina abajo
-      cone: new THREE.CylinderGeometry(0.5, 0.28, 1, 32),
+      cone: flat(new THREE.CylinderGeometry(0.5, 0.28, 1, 32)),
       // pantalla de lámpara: abierta arriba y abajo, apenas más ancha abajo
-      shade: new THREE.CylinderGeometry(0.42, 0.5, 1, 48, 1, true),
-      plane: new THREE.PlaneGeometry(1, 1),
-      sphere: new THREE.SphereGeometry(0.5, 28, 18),
+      shade: flat(new THREE.CylinderGeometry(0.42, 0.5, 1, 48, 1, true)),
+      plane: flat(new THREE.PlaneGeometry(1, 1)),
+      sphere: flat(new THREE.SphereGeometry(0.5, 28, 18)),
       // cuartos de cilindro de radio 1: escalados en x y z quedan elipses
-      quarterLeft: new THREE.CylinderGeometry(1, 1, 1, 40, 1, false, -Math.PI / 2, Math.PI / 2),
-      quarterRight: new THREE.CylinderGeometry(1, 1, 1, 40, 1, false, 0, Math.PI / 2),
+      quarterLeft: flat(new THREE.CylinderGeometry(1, 1, 1, 40, 1, false, -Math.PI / 2, Math.PI / 2)),
+      quarterRight: flat(new THREE.CylinderGeometry(1, 1, 1, 40, 1, false, 0, Math.PI / 2)),
     };
   }
   return shared;
+}
+
+/**
+ * La placa con el canto apenas redondeado (la caja redondeada de three.js con 2
+ * segmentos), guardada como dirección de cada vértice: con eso cualquier medida
+ * se arma escribiendo sobre la misma geometría, sin crear otra. Da exactamente
+ * los mismos vértices que `new RoundedBoxGeometry(w, h, d, 2, r)`.
+ */
+const rounded = new Map<number, { sign: Float32Array; dir: Float32Array; count: number }>();
+function roundedTemplate(steps: number) {
+  let tpl = rounded.get(steps);
+  if (!tpl) {
+    const segments = steps * 2 + 1;
+    const box = new THREE.BoxGeometry(1, 1, 1, segments, segments, segments);
+    const flatBox = box.toNonIndexed();
+    box.dispose();
+    const pos = flatBox.getAttribute("position").array as Float32Array;
+    const count = pos.length / 3;
+    const sign = new Float32Array(count * 3);
+    const dir = new Float32Array(count * 3);
+    const half = 0.5 / segments;
+    const n = new THREE.Vector3();
+    for (let i = 0; i < count; i++) {
+      const p = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
+      n.set(p[0] - Math.sign(p[0]) * half, p[1] - Math.sign(p[1]) * half, p[2] - Math.sign(p[2]) * half).normalize();
+      for (let k = 0; k < 3; k++) sign[i * 3 + k] = Math.sign(p[k]);
+      dir[i * 3] = n.x;
+      dir[i * 3 + 1] = n.y;
+      dir[i * 3 + 2] = n.z;
+    }
+    flatBox.dispose();
+    tpl = { sign, dir, count };
+    rounded.set(steps, tpl);
+  }
+  return tpl;
+}
+
+/**
+ * Escribe la caja redondeada a la medida pedida (m) sobre `g`, o sobre una nueva
+ * si no hay o no es de la misma cantidad de segmentos. `facets`: normales planas
+ * por triángulo (las placas); si no, las suaves de la caja redondeada (un almohadón).
+ */
+function roundedBox(g: THREE.BufferGeometry | null, size: number[], radius: number, steps: number, facets: boolean, key: string, origin?: number[]): THREE.BufferGeometry {
+  const t = roundedTemplate(steps);
+  if (g && g.getAttribute("position").count !== t.count) {
+    g.dispose();
+    g = null;
+  }
+  if (!g) {
+    g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(t.count * 3), 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(t.count * 3), 3));
+    g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(t.count * 2), 2));
+  }
+  const r = Math.min(size[0] / 2, size[1] / 2, size[2] / 2, radius);
+  const pos = g.getAttribute("position") as THREE.BufferAttribute;
+  const out = pos.array as Float32Array;
+  const box = [size[0] / 2 - r, size[1] / 2 - r, size[2] / 2 - r];
+  for (let i = 0; i < t.count * 3; i++) out[i] = box[i % 3] * t.sign[i] + t.dir[i] * r;
+  pos.needsUpdate = true;
+  if (facets) {
+    // facetas planas: cada triángulo con su normal (ver el canto en PartNode)
+    g.computeVertexNormals();
+  } else {
+    const nor = g.getAttribute("normal") as THREE.BufferAttribute;
+    (nor.array as Float32Array).set(t.dir);
+    nor.needsUpdate = true;
+  }
+  meterUvs(g, size, key, origin);
+  g.boundingBox = null;
+  g.boundingSphere = null;
+  touch(g);
+  return g;
+}
+
+/**
+ * Las formas que sí cambian de cantidad de vértices con la medida (almohadones,
+ * tapas con contorno, la ropa): se guardan por forma y medida, así ir y volver
+ * con un deslizador no las rehace, y mientras la medida cambia la pieza estira
+ * la que ya tiene (ver `useSlowShape`).
+ */
+type Held = { key: string; geometry: THREE.BufferGeometry; size: number[] };
+const slowShapes = new Map<string, { geometry: THREE.BufferGeometry; size: number[]; refs: number }>();
+/** las que ya nadie usa, de la más vieja a la más nueva: se guardan unas cuantas por si se vuelve */
+const idleShapes: string[] = [];
+const IDLE_SHAPES = 48;
+function acquireShape(key: string, size: number[], build: () => THREE.BufferGeometry): Held {
+  let e = slowShapes.get(key);
+  if (!e) {
+    e = { geometry: build(), size: [...size], refs: 0 };
+    slowShapes.set(key, e);
+  }
+  if (e.refs++ === 0) {
+    const i = idleShapes.indexOf(key);
+    if (i >= 0) idleShapes.splice(i, 1);
+  }
+  return { key, geometry: e.geometry, size: e.size };
+}
+function releaseShape(key: string) {
+  const e = slowShapes.get(key);
+  if (!e || --e.refs > 0) return;
+  idleShapes.push(key);
+  while (idleShapes.length > IDLE_SHAPES) {
+    const old = idleShapes.shift()!;
+    const o = slowShapes.get(old);
+    if (o && o.refs === 0) {
+      if (!o.geometry.userData.shared) o.geometry.dispose();
+      slowShapes.delete(old);
+    }
+  }
 }
 
 /** prisma de base trapecial con origen en su esquina mínima; se rehace al animar */
