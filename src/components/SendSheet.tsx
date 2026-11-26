@@ -17,7 +17,7 @@ type Props = {
   title?: string;
   /** esta familia no arma PDF de despiece: se comparte el resumen */
   noPdf?: boolean;
-  /** a quién le llega; null en la demo de MEDIDA, que no tiene taller */
+  /** a quién le llega; null en la demo del sitio, que no tiene taller */
   workshop: Workshop | null;
   summary: DesignSummary;
   price: number;
@@ -44,10 +44,10 @@ const canSharePdf = () => {
 };
 
 /**
- * "Enviar al taller".
+ * "Pedir cotización": lo que hace la persona que armó su mueble.
  *
  * En el configurador de una empresa manda la consulta a esa empresa. En la
- * demo de MEDIDA no hay taller, así que primero pregunta qué busca la persona:
+ * demo del sitio no hay taller, así que primero pregunta qué busca la persona:
  * ver cómo sería la cotización de su diseño, o tener un configurador así en su
  * propia empresa. Son dos conversaciones distintas y no se mezclan.
  */
@@ -55,7 +55,7 @@ export function SendSheet(props: Props) {
   const [step, setStep] = useState<"choose" | "quote" | "business">("choose");
   if (props.workshop) {
     return (
-      <Sheet title="Todo listo para mandar" eyebrow={`Consulta para ${props.workshop.name}`} onClose={props.onClose}>
+      <Sheet title="Pedí tu cotización" eyebrow={`Consulta para ${props.workshop.name}`} onClose={props.onClose}>
         <Summary {...props} />
         <WorkshopActions {...props} workshop={props.workshop} />
       </Sheet>
@@ -64,9 +64,9 @@ export function SendSheet(props: Props) {
 
   if (step === "choose") {
     return (
-      <Sheet title="¿Qué querés hacer con este diseño?" eyebrow="Demostración de MEDIDA" onClose={props.onClose}>
+      <Sheet title="¿Qué querés hacer con este diseño?" eyebrow="Demostración del configurador" onClose={props.onClose}>
         <div className="mt-5 grid gap-3">
-          <Option title="Solicitar cotización del diseño" body="Mirá el resumen con las medidas, los materiales y los módulos, tal como lo recibiría un fabricante." onClick={() => setStep("quote")} />
+          <Option title="Pedir cotización de este diseño" body="Mirá el resumen con las medidas, los materiales y los módulos, tal como lo recibiría un fabricante para cotizarlo." onClick={() => setStep("quote")} />
           <Option
             title="Quiero un configurador como este para mi empresa"
             body="Si fabricás o vendés productos a medida, hablemos de cómo tenerlo en tu web."
@@ -79,7 +79,7 @@ export function SendSheet(props: Props) {
 
   if (step === "business") {
     return (
-      <Sheet title="Un configurador como este, en tu empresa" eyebrow="MEDIDA para empresas" onClose={props.onClose}>
+      <Sheet title="Un configurador como este, en tu empresa" eyebrow="Configuradores para empresas" onClose={props.onClose}>
         <p className="mt-3 leading-relaxed text-ink-2">
           Se arma con tus productos, tus materiales y tu marca, y las consultas de tus clientes te llegan a vos. Escribime y lo vemos; no hace falta registrarse ni llenar
           un formulario.
@@ -102,11 +102,11 @@ export function SendSheet(props: Props) {
   }
 
   return (
-    <Sheet title="Cotización de tu diseño" eyebrow="Demostración de MEDIDA" onClose={props.onClose}>
+    <Sheet title="Cotización de tu diseño" eyebrow="Demostración del configurador" onClose={props.onClose}>
       <Summary {...props} />
       <p className="mt-5 rounded-2xl bg-accent-soft px-4 py-3 text-sm leading-relaxed text-accent-strong">
-        <strong className="font-semibold">Esto es una demostración.</strong> MEDIDA es el software del configurador, no una fábrica de muebles: no hay un taller asociado
-        que vaya a fabricar este diseño, y los precios son de muestra. En el sitio de un fabricante, este resumen le llega a esa empresa para que te cotice.
+        <strong className="font-semibold">Esto es una demostración.</strong> Este sitio muestra el software del configurador; no es una fábrica de muebles: no hay un taller
+        asociado que vaya a fabricar este diseño, y los precios son de muestra. En el sitio de un fabricante, este resumen le llega a esa empresa para que te cotice.
       </p>
       <DemoActions {...props} />
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
@@ -186,7 +186,7 @@ function DemoActions({ pdf, message, designLink, workshopHref, noPdf }: Props) {
   const share = async () => {
     if (!file) return;
     try {
-      await navigator.share({ files: [file], text: message, title: "Mi diseño en MEDIDA" });
+      await navigator.share({ files: [file], text: message, title: "Mi diseño a medida" });
     } catch {
       // si la persona cancela no pasa nada
     }

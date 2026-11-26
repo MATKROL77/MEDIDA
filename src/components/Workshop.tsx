@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DoorsElevation, InteriorElevation } from "@/components/ElevationDrawing";
 import { PieceDrawing } from "@/components/PieceDrawing";
 import { Watermark } from "@/components/Watermark";
+import { Logo } from "@/components/site/Logo";
 import { catalog } from "@/lib/catalog";
 import { pieceDrawing } from "@/lib/drawings";
 import { DEFAULT_CONFIG, LAYOUT_LABELS, totalHeight, type WardrobeConfig } from "@/lib/model";
@@ -13,6 +14,7 @@ import { decimal, money, quote, type BoardUse, type CutRow } from "@/lib/quote";
 import { currentQuery } from "@/lib/query";
 import { buildOrderPdf } from "@/lib/orderPdf";
 import { decodeConfig, encodeConfig } from "@/lib/share";
+import { site } from "@/lib/site";
 
 /**
  * Lo que recibe el taller cuando entra un pedido: despiece para la
@@ -66,6 +68,15 @@ export default function Workshop() {
   return (
     <main className="relative mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
       <Watermark fixed />
+      {/* la salida al inicio: quien entra directo a esta página no queda encerrado */}
+      <nav className="no-print -mt-2 flex items-center justify-between gap-3 border-b border-line pb-4" aria-label="Sitio">
+        <Link href="/" aria-label={`${site.name}, inicio`} className="rounded-full py-1 transition-opacity hover:opacity-80">
+          <Logo />
+        </Link>
+        <Link href="/#configuradores" className="text-sm text-ink-2 hover:text-ink">
+          Ver los configuradores
+        </Link>
+      </nav>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">Orden de producción · {catalog.brand.name}</p>

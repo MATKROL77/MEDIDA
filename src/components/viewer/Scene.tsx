@@ -4,7 +4,7 @@ import { Edges, Environment, Lightformer, OrbitControls, PerformanceMonitor, Sof
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
-import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
@@ -21,6 +21,7 @@ import type { FloorType } from "./constants";
 import { Grounding } from "./Grounding";
 import { washMaterial } from "./ledWash";
 import { createPhotoBus, photoCapable, type PhotoBus, PhotoMode, type PhotoStatus } from "./PhotoMode";
+import { photosSettled } from "./photo";
 import { backdropColor, Room, type Walls } from "./Room";
 
 export type ViewName = "front" | "three" | "side" | "top" | "back";
@@ -905,6 +906,63 @@ function ViewZoom({ zoom }: { zoom?: { current: number } }) {
 /** foto HDR de un estudio fotográfico real (Poly Haven, CC0): reflejos y luz de relleno creíbles */
 export const STUDIO_HDRI = "/env/studio_small_09-1k.hdr";
 
+/** se monta recién cuando la foto del estudio terminó de bajar (adentro del mismo Suspense) */
+function Mounted({ onMount }: { onMount: () => void }) {
+  useEffect(() => onMount(), [onMount]);
+  return null;
+}
+
+/** avisa afuera cuando el mueble ya se dibujó al menos un par de cuadros */
+function Drawn({ onDrawn }: { onDrawn?: () => void }) {
+  const frames = useRef(0);
+  const done = useRef(false);
+  useFrame(() => {
+    if (done.current || ++frames.current < 2) return;
+    done.current = true;
+    onDrawn?.();
+  });
+  return null;
+}
+
+/** lo más que se espera a las texturas antes de mostrar el mueble igual (con sus colores lisos) */
+const TEXTURE_WAIT_MS = 9000;
+
+/**
+ * El mueble aparece recién con sus texturas y la luz del estudio ya bajadas:
+ * nunca se ve un primer momento en colores lisos que después cambia. Recién
+ * ahí arranca el armado de entrada (y el vuelo de la cámara), con el reloj de
+ * la escena puesto en ese momento.
+ */
+function useTextureGate(anim: SceneAnim, intro: boolean) {
+  const [envReady, setEnvReady] = useState(false);
+  const [open, setOpen] = useState(false);
+  const onEnv = useCallback(() => setEnvReady(true), []);
+  useEffect(() => {
+    if (open) return;
+    let alive = true;
+    const go = () => {
+      if (!alive) return;
+      alive = false;
+      const now = performance.now();
+      anim.bornAt = now;
+      // sin entrada: lo que se monta en el primer momento aparece ya armado
+      if (!intro) anim.settledUntil = now + 500;
+      anim.activeAt = now;
+      setOpen(true);
+    };
+    const cap = setTimeout(go, TEXTURE_WAIT_MS);
+    // las fotos del juego de materiales ya se pidieron al armarlo: se espera a que lleguen
+    if (envReady) void photosSettled().then(go);
+    return () => {
+      alive = false;
+      clearTimeout(cap);
+    };
+    // anim es el mismo durante toda la vida de la escena
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [envReady, open]);
+  return { open, onEnv };
+}
+
 function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoOn: boolean; mobile: boolean; awake: boolean; still: boolean; onStill: (still: boolean) => void }) {
   // las terminaciones propias de alguna hoja, en una clave estable: el juego de materiales solo cambia si cambian ellas
   const leafKey = [...new Set((props.config.leaves ?? []).map((l) => l?.material).filter((id): id is string => !!id))].sort().join(",");
@@ -915,6 +973,8 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
   useEffect(() => () => disposeKit(kit), [kit]);
   const { min, max } = props.assembly.bounds;
   const span = Math.max(max[0] - min[0], max[2] - min[2], max[1]);
+  const anim = useSceneAnim();
+  const gate = useTextureGate(anim, props.intro !== false);
 
   return (
     <>
@@ -923,16 +983,18 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
           el metal y el laqueado reflejen ventanas y paneles de luz de verdad */}
       <Suspense fallback={<StudioFallback />}>
         <Environment files={STUDIO_HDRI} />
+        <Mounted onMount={gate.onEnv} />
       </Suspense>
       <KeyLight span={span} shape={props.config.shape} rich={!!props.confine} />
       {/* sombras de borde difuso, que se abren con la distancia, como bajo el softbox grande de un estudio */}
       <SoftShadows size={25} samples={8} focus={0.55} />
-      <Wardrobe props={props} kit={kit} hq={props.hq} />
+      {gate.open && <Wardrobe props={props} kit={kit} hq={props.hq} />}
+      {gate.open && <Drawn onDrawn={props.onReady} />}
       <ViewZoom zoom={props.zoom} />
       <ShadowGate />
       {/* el trazado de rayos, las capturas y la calidad fija necesitan cuadros sin parar */}
       <Sleeper keepAwake={props.photoOn || props.awake || !!props.countFrames || !!props.sway} still={props.still} onStill={props.onStill} />
-      <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} />
+      {gate.open && <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} />}
       <OrbitControls
         makeDefault
         enabled={props.orbit !== "none"}
@@ -1017,7 +1079,6 @@ export default function Scene(props: ViewerProps) {
   const [capable, setCapable] = useState(false);
   const [mobile] = useState(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
   const photoOn = !!props.photo && capable && !forcedLow;
-  const { onReady } = props;
   // al grabar un video, el guion lee el estado de puertas, cajones y luces
   // cuadro a cuadro para poner los sonidos donde de verdad se mueven las cosas
   useEffect(() => {
@@ -1033,10 +1094,8 @@ export default function Scene(props: ViewerProps) {
         frameloop={props.paused ? "never" : "always"}
         gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
         camera={{ position: [4, 3, 7], fov: 34, near: 0.05, far: 80 }}
-        onCreated={({ gl }) => {
-          setCapable(photoCapable(gl));
-          onReady?.();
-        }}
+        // onReady llega desde adentro, cuando el mueble ya se dibujó con sus texturas (ver useTextureGate)
+        onCreated={({ gl }) => setCapable(photoCapable(gl))}
       >
         {/* la calidad baja sola si el equipo no llega a 60 cuadros */}
         <PerformanceMonitor

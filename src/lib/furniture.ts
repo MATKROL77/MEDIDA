@@ -225,9 +225,9 @@ export const SPECS: FurnitureSpec[] = [
       { key: "bow", type: "size", label: "Curvatura", min: 0, max: 900 },
       { key: "table", type: "choice", label: "Mesita", options: choice(["no", "Sin mesita"], ["izquierda", "A la izquierda"], ["derecha", "A la derecha"]) },
       { key: "arms", type: "toggle", label: "Con apoyabrazos" },
-      { key: "ottoman", type: "toggle", label: "Con puff", hint: "Un módulo suelto, sin respaldo" },
+      { key: "ottoman", type: "toggle", label: "Puff suelto", hint: "Un asiento aparte, sin respaldo, delante del sillón. Suma al precio" },
     ],
-    defaults: { style: "recto", seats: 3, seatWidth: 900, depth: 980, base: "patas", chaise: "no", bow: 450, table: "izquierda", arms: true, ottoman: true },
+    defaults: { style: "recto", seats: 3, seatWidth: 900, depth: 980, base: "patas", chaise: "no", bow: 450, table: "izquierda", arms: true, ottoman: false },
     locks(v) {
       const out: Record<string, string> = {};
       if (v.style !== "curvo") {

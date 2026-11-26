@@ -4,14 +4,15 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { IconBulb, IconDoor, IconExplode, IconFront, IconThree } from "@/components/icons";
+import { IconBulb, IconCamera, IconDoor, IconExplode, IconFront, IconThree } from "@/components/icons";
 import { OtherConfigurators } from "@/components/OtherConfigurators";
 import { SendSheet } from "@/components/SendSheet";
-import { Dimension, DimensionCards, ExpandToggle, Section, Segmented, Stepper, Swatches, SwipeHint, Toggle, useAnimatedNumber, usePortraitPhone, useScrollShrink } from "@/components/controls";
+import { Dimension, DimensionCards, ExpandToggle, LoadingVeil, Section, Segmented, Stepper, Swatches, SwipeHint, Toggle, Tool, ViewerToolbar, useAnimatedNumber, usePortraitPhone, useScrollShrink, type ViewTool } from "@/components/controls";
 import { SaveSheet, type SaveChoice } from "@/components/designs/SaveSheet";
+import { Logo } from "@/components/site/Logo";
 import { IconCheck, IconClose, IconDecor, IconHeart } from "@/components/site/icons";
 import { FLOORS, WALL_COLORS, type FloorType } from "@/components/viewer/constants";
-import { PhotoBadge, PhotoToggle, usePhotoMode } from "@/components/PhotoControls";
+import { PhotoBadge, usePhotoMode } from "@/components/PhotoControls";
 import type { ViewName } from "@/components/viewer/Scene";
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
 import { needsWall } from "@/lib/assembly";
@@ -23,6 +24,7 @@ import { DEFAULT_CONFIG, type WardrobeConfig } from "@/lib/model";
 import { shrinkImage } from "@/lib/preview";
 import { currentQuery, rememberQuery } from "@/lib/query";
 import { cutList, money } from "@/lib/quote";
+import { site } from "@/lib/site";
 
 const Viewer3D = dynamic(() => import("@/components/viewer/Scene"), { ssr: false, loading: () => null });
 
@@ -37,7 +39,27 @@ function decode(value: string | null, family: string): FurnitureConfig | null {
   }
 }
 
-type Toast = { text: string; href?: string; hrefLabel?: string; action?: { label: string; run: () => void } };
+type Toast = { text: string; href?: string; hrefLabel?: string; action?: { label: string; run: () => void }; ms?: number };
+
+/**
+ * Las solapas del panel, como las del placard: lo que define al mueble
+ * (modelo, tipo, cantidades), sus medidas, los agregados que se prenden y se
+ * apagan, las terminaciones y el ambiente para imaginarlo.
+ */
+type Tab = "diseno" | "medidas" | "opciones" | "materiales" | "ambiente";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "diseno", label: "Diseño" },
+  { id: "medidas", label: "Medidas" },
+  { id: "opciones", label: "Opciones" },
+  { id: "materiales", label: "Materiales" },
+  { id: "ambiente", label: "Ambiente" },
+];
+
+/** las vistas que estos muebles muestran tal cual (contra la pared no se puede ir por detrás): mismos nombres y orden que en el placard */
+const VIEWS: ViewTool<ViewName>[] = [
+  { id: "front", label: "Frente", Icon: IconFront },
+  { id: "three", label: "3/4", Icon: IconThree },
+];
 
 /**
  * El configurador de las familias que se arman con parámetros (mesas,
@@ -54,6 +76,7 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
   // la alfombra, la tele, las lámparas: se pueden sacar para ver el mueble solo
   const [deco, setDeco] = useState(true);
   const [view, setView] = useState<{ name: ViewName; nonce: number }>({ name: "three", nonce: 0 });
+  const [tab, setTab] = useState<Tab>("diseno");
   // arranca en fondo liso: el mueble solo; el piso y las paredes se suman a pedido
   const [environment, setEnvironment] = useState<{ mode: "studio" | "floor" | "room"; wall: string; floor: FloorType }>({ mode: "studio", wall: WALL_COLORS[0].hex, floor: "madera" });
   const [ready, setReady] = useState(false);
@@ -68,7 +91,8 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
   const sectionRef = useRef<HTMLElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const shrink = useScrollShrink(portrait, sectionRef, spacerRef, canvasRef);
+  const tabsRef = useRef<HTMLElement>(null);
+  const shrink = useScrollShrink(portrait, sectionRef, spacerRef, canvasRef, tabsRef);
   const [designId, setDesignId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -91,7 +115,7 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
       const restored = draft ? normalizeFurniture(draft.config) : null;
       if (restored && restored.family === family && JSON.stringify(restored) !== JSON.stringify(defaultFurniture(family))) {
         setConfig(restored);
-        setToast({ text: "Recuperamos el diseño que estabas armando.", action: { label: "Empezar de cero", run: () => (clearDraft(family), setConfig(defaultFurniture(family))) } });
+        setToast({ text: "Recuperamos el diseño que estabas armando.", ms: 4000, action: { label: "Empezar de cero", run: () => (clearDraft(family), setConfig(defaultFurniture(family))) } });
       }
     }
     setLoaded(true);
@@ -134,7 +158,7 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
 
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => setToast(null), 7000);
+    const id = setTimeout(() => setToast(null), toast.ms ?? 7000);
     return () => clearTimeout(id);
   }, [toast]);
 
@@ -170,10 +194,38 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
   const link = typeof window === "undefined" ? "" : `${window.location.origin}/demo/${family}/?c=${encode(config)}`;
   const message = [`Hola, armé este mueble a medida en la web:`, "", `${spec.label} · ${summary.dimensions}`, ...summary.lines, `Precio estimado: ${money(price)}`, "Valores orientativos de muestra; el fabricante debe validar medidas y costos.", "", `Mi diseño: ${link}`].join("\n");
 
+  // un control del mueble, según su tipo
+  const control = (c: (typeof spec.controls)[number]) => {
+    const v = config.values[c.key];
+    const why = locked[c.key];
+    // un número que no aplica con lo elegido (los cajones de una losa) no se muestra
+    if (c.type === "count") return why ? null : <Stepper key={c.key} label={c.label} value={v as number} min={c.min} max={c.max} onChange={(n) => set(c.key, n)} />;
+    if (c.type === "toggle") return <Toggle key={c.key} label={c.label} hint={why ?? c.hint} disabled={!!why} checked={v as boolean} onChange={(on) => set(c.key, on)} />;
+    if (c.type !== "choice") return null;
+    const reasons = [...new Set(c.options.map((o) => locked[`${c.key}:${o.id}`]).filter(Boolean))];
+    return (
+      <div key={c.key} className="space-y-2">
+        <p className="text-sm">{c.label}</p>
+        <Segmented
+          value={v as string}
+          options={c.options.map((o) => ({ ...o, disabled: !!locked[`${c.key}:${o.id}`], title: locked[`${c.key}:${o.id}`] }))}
+          onChange={(id) => set(c.key, id)}
+          size={c.options.length > 3 ? "sm" : "md"}
+        />
+        {reasons.length > 0 && <p className="text-xs text-ink-2">{reasons.join(". ")}.</p>}
+      </div>
+    );
+  };
+  // las medidas que aplican con lo elegido (la curvatura, solo en el curvo)
+  const sizes = spec.controls.filter((x): x is Extract<typeof x, { type: "size" }> => x.type === "size" && !locked[x.key]);
+
   return (
     <div className="lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_440px]">
       <section ref={sectionRef} className={`sticky top-0 z-20 overflow-hidden bg-[#f0efed] max-lg:rounded-b-[1.75rem] lg:relative lg:z-auto lg:h-full ${portrait ? "h-[78dvh]" : "h-[max(46dvh,300px)]"}`}>
-        <div ref={canvasRef} className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
+        <h1 className="sr-only">Configurador de {spec.title.toLowerCase()}</h1>
+        {/* hasta que el 3D tiene sus texturas no se muestra nada a medio cargar: solo el aviso */}
+        <LoadingVeil show={!ready} />
+        <div ref={canvasRef} className={`absolute inset-0 transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"}`}>
           <Viewer3D
             config={look}
             assembly={shown}
@@ -189,7 +241,7 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
             fabric={fabricById(config.fabric).color}
             weave={fabricById(config.fabric).weave}
             confine
-            onReady={() => setTimeout(() => setReady(true), 120)}
+            onReady={() => setReady(true)}
             captureRef={captureRef}
             zoom={shrink.zoom}
             framing={portrait ? 0.8 : undefined}
@@ -199,169 +251,136 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
         </div>
         <PhotoBadge status={photo.status} />
         <SwipeHint show={portrait && shrink.atTop} />
-        {/* cada módulo se edita solo: se avisa sobre el 3D, que es donde se toca */}
+        {/* cada módulo se edita solo: se avisa sobre el 3D, que es donde se toca (y solo ahí) */}
         {spec.modules && (
-          <p aria-hidden={picked !== null || pickedOnce} className={`glass pointer-events-none absolute bottom-[4.7rem] left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium text-ink transition-opacity duration-500 ${ready && picked === null && !pickedOnce ? "opacity-100" : "opacity-0"}`}>
+          <p aria-hidden={picked !== null || pickedOnce} className={`glass pointer-events-none absolute bottom-[7.4rem] left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium text-ink transition-opacity duration-500 lg:bottom-[4.7rem] ${ready && picked === null && !pickedOnce ? "opacity-100" : "opacity-0"}`}>
             {touch(spec.modules.label)} para {fem(spec.modules.label) ? "editarla" : "editarlo"}
           </p>
         )}
 
-        {/* abajo a la izquierda, a la altura del aviso de la foto realista */}
+        {/* abajo a la izquierda, encima de la barra y a la altura del aviso de la foto realista */}
         <button
           type="button"
           aria-pressed={deco}
           onClick={() => setDeco((d) => !d)}
-          className="glass deco-toggle flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium"
+          className="glass absolute bottom-[4.6rem] left-3 z-10 flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium lg:left-[0.85rem]"
           title={deco ? "Sacar la decoración" : "Mostrar la decoración"}
         >
           <IconDecor width={15} height={15} />
           {deco ? "Con decoración" : "Sin decoración"}
         </button>
 
-        <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-end gap-3 p-3 sm:p-4">
-          <Link href="/mis-disenos/" className="glass pointer-events-auto flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium">
+        <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 p-3 sm:p-4">
+          {/* la salida al inicio: sin ella, quien entra directo a la demo queda encerrado */}
+          <Link href="/" aria-label={`${site.name}, inicio`} className="glass pointer-events-auto flex h-10 items-center rounded-full px-3.5 transition-colors hover:bg-surface/80">
+            <Logo compact />
+          </Link>
+          <Link href="/mis-disenos/" aria-label="Mis diseños" className="glass pointer-events-auto flex h-10 items-center gap-2 rounded-full px-3.5 text-sm font-medium">
             <IconHeart width={17} height={17} />
             <span className="hidden sm:inline">Mis diseños</span>
             {designs.length > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-ink px-1.5 text-[0.68rem] font-semibold leading-5 text-on-dark">{designs.length}</span>}
           </Link>
         </header>
 
-        <div className="absolute inset-x-0 bottom-3 z-10 flex justify-center px-3">
-          <div className="toolbar max-w-full overflow-x-auto [scrollbar-width:none]">
-            {(
-              [
-                ["front", "Frente", IconFront],
-                ["three", "3/4", IconThree],
-              ] as const
-            ).map(([id, label, Icon]) => (
-              <button key={id} type="button" className="tool px-2.5" title={`Vista ${label.toLowerCase()}`} aria-label={`Vista ${label.toLowerCase()}`} onClick={() => goView(id)}>
-                <Icon />
-              </button>
-            ))}
-            <span className="tool-sep shrink-0" />
-            {movable && (
-              <button type="button" className="tool" aria-pressed={open} onClick={() => setOpen((o) => !o)} aria-label={open ? "Cerrar" : "Abrir"}>
-                <IconDoor />
-                <span className="hidden sm:inline">{open ? "Cerrar" : "Abrir"}</span>
-              </button>
-            )}
-            {hasLed(config) && (
-              <button type="button" className="tool" aria-pressed={lights} onClick={() => setLights((l) => !l)} title="Encender las luces" aria-label="Luces">
-                <IconBulb />
-                <span className="hidden sm:inline">Luces</span>
-              </button>
-            )}
-            <PhotoToggle on={photo.on} toggle={photo.toggle} />
-            <button type="button" className="tool max-lg:hidden" aria-pressed={explode} onClick={() => setExplode((x) => !x)} title="Separar las piezas">
-              <IconExplode />
-              <span className="hidden sm:inline">Explotar</span>
-            </button>
-            <ExpandToggle big={portrait && shrink.expanded} onToggle={() => (shrink.expanded ? shrink.collapse() : shrink.expand())} />
-          </div>
-        </div>
+        <ViewerToolbar views={VIEWS} onView={goView}>
+          {movable && <Tool icon={<IconDoor />} label={open ? "Cerrar" : "Abrir"} pressed={open} onClick={() => setOpen((o) => !o)} title={open ? "Cerrar puertas y cajones" : "Abrir puertas y cajones"} />}
+          {hasLed(config) && <Tool icon={<IconBulb />} label="Luces" pressed={lights} onClick={() => setLights((l) => !l)} title="Encender las luces" />}
+          <Tool icon={<IconCamera />} label="Realismo" pressed={photo.on} onClick={photo.toggle} title={photo.on ? "Volver al 3D rápido" : "Realismo: la luz calculada con trazado de rayos"} />
+          <Tool icon={<IconExplode />} label="Ver despiece" pressed={explode} onClick={() => setExplode((x) => !x)} title="Separar las piezas" className="max-lg:hidden" />
+          <ExpandToggle big={portrait && shrink.expanded} onToggle={() => (shrink.expanded ? shrink.collapse() : shrink.expand())} />
+        </ViewerToolbar>
       </section>
       {/* lo que el 3D se achica lo ocupa este espacio: el panel queda pegado a su borde */}
       {portrait && <div ref={spacerRef} aria-hidden="true" className="lg:hidden" />}
 
       <aside className="flex flex-col border-line bg-surface lg:min-h-0 lg:border-l">
-        {/* en el teléfono, el panel arranca con su título; siempre desplegado */}
-        <div className="px-5 pt-5 lg:hidden">
-          <p className="eyebrow text-ink">Personalizar tu mueble</p>
-          <p className="mt-1 text-sm text-ink-2">Medidas · Materiales · Accesorios</p>
-        </div>
-        <div ref={panelRef} className="flex-1 space-y-8 overflow-y-auto px-5 pb-28 pt-6 max-lg:space-y-6 max-lg:pt-3 lg:pb-8">
-          {spec.modules && (
+        {/* las solapas quedan pegadas justo debajo del 3D, que en el teléfono cambia de alto */}
+        <nav ref={tabsRef} className={`sticky z-20 flex justify-between gap-1 border-b border-line bg-surface/95 px-5 backdrop-blur lg:top-0 ${portrait ? "" : "top-[max(46dvh,300px)]"}`} role="tablist" aria-label={`Opciones de ${spec.label.toLowerCase()}`}>
+          {TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="tab" onClick={() => setTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        <div ref={panelRef} key={tab} className="fade-in flex-1 space-y-8 overflow-y-auto px-5 pb-28 pt-6 lg:pb-8">
+          {spec.modules && picked !== null && (
             <ModulePanel
               label={spec.modules.label}
               picked={picked}
               controls={spec.modules.controls}
-              values={picked === null ? {} : moduleValues(config, picked)}
-              changed={picked !== null && !!config.modules?.[String(picked)]}
-              onChange={(key, value) => picked !== null && setConfig((c) => withModule(c, picked, key, value))}
-              onReset={() => picked !== null && setConfig((c) => withModule(c, picked, null))}
+              values={moduleValues(config, picked)}
+              changed={!!config.modules?.[String(picked)]}
+              onChange={(key, value) => setConfig((c) => withModule(c, picked, key, value))}
+              onReset={() => setConfig((c) => withModule(c, picked, null))}
               onDone={() => setPicked(null)}
             />
           )}
-          {/* en el teléfono el título ya está arriba (en la ventana y en "Personalizar tu mueble") */}
-          <Section title={spec.title} hint={summary.dimensions} phoneTitle={false}>
-            {spec.controls.map((c) => {
-              const v = config.values[c.key];
-              const why = locked[c.key];
-              if (c.type === "size") {
-                if (why) return null;
-                // en el teléfono las medidas van juntas, en tarjetas, donde aparece la primera
-                const sizes = spec.controls.filter((x): x is Extract<typeof x, { type: "size" }> => x.type === "size" && !locked[x.key]);
-                return (
-                  <div key={c.key} className="contents">
-                    {sizes[0]?.key === c.key && (
-                      <div className="lg:hidden">
-                        <DimensionCards items={sizes.map((x) => ({ key: x.key, label: x.label, value: config.values[x.key] as number, min: x.min, max: x.max }))} onChange={(key, mm) => set(key, mm)} />
-                      </div>
-                    )}
-                    <div className="max-lg:hidden">
-                      <Dimension label={c.label} value={v as number} min={c.min} max={c.max} onChange={(mm) => set(c.key, mm)} />
-                    </div>
-                  </div>
-                );
-              }
-              // un número que no aplica con lo elegido (los cajones de una losa) no se muestra
-              if (c.type === "count") return why ? null : <Stepper key={c.key} label={c.label} value={v as number} min={c.min} max={c.max} onChange={(n) => set(c.key, n)} />;
-              if (c.type === "toggle") return <Toggle key={c.key} label={c.label} hint={why ?? c.hint} disabled={!!why} checked={v as boolean} onChange={(on) => set(c.key, on)} />;
-              const reasons = [...new Set(c.options.map((o) => locked[`${c.key}:${o.id}`]).filter(Boolean))];
-              return (
-                <div key={c.key} className="space-y-2">
-                  <p className="text-sm">{c.label}</p>
-                  <Segmented
-                    value={v as string}
-                    options={c.options.map((o) => ({ ...o, disabled: !!locked[`${c.key}:${o.id}`], title: locked[`${c.key}:${o.id}`] }))}
-                    onChange={(id) => set(c.key, id)}
-                    size={c.options.length > 3 ? "sm" : "md"}
-                  />
-                  {reasons.length > 0 && <p className="text-xs text-ink-2">{reasons.join(". ")}.</p>}
-                </div>
-              );
-            })}
-          </Section>
 
-          <Section title="Terminaciones">
-            {spec.upholstered && (
-              <div className="space-y-2.5">
-                <p className="text-sm">
-                  Tapizado: <span className="text-ink-2">{fabricById(config.fabric).name}</span>
-                </p>
-                <div className="flex flex-wrap gap-2.5">
-                  {FABRICS.map((f) => (
-                    <button key={f.id} type="button" title={f.name} aria-label={`Tapizado ${f.name}`} aria-pressed={config.fabric === f.id} onClick={() => setConfig((c) => ({ ...c, fabric: f.id }))} className={`swatch size-10 rounded-full border-2 ${config.fabric === f.id ? "border-navy" : "border-surface ring-1 ring-line"}`} style={fabricStyle(f)} />
+          {tab === "diseno" && (
+            <Section title={spec.title} hint={summary.dimensions}>
+              {spec.controls.filter((c) => c.type === "choice" || c.type === "count").map(control)}
+            </Section>
+          )}
+
+          {tab === "medidas" && (
+            <Section title="Medidas" hint={summary.dimensions}>
+              {/* en el teléfono van juntas, en tarjetas con una sola regla; en la computadora, las reglas */}
+              <div className="lg:hidden">
+                <DimensionCards items={sizes.map((x) => ({ key: x.key, label: x.label, value: config.values[x.key] as number, min: x.min, max: x.max }))} onChange={(key, mm) => set(key, mm)} />
+              </div>
+              <div className="space-y-3 max-lg:hidden">
+                {sizes.map((c) => (
+                  <Dimension key={c.key} label={c.label} value={config.values[c.key] as number} min={c.min} max={c.max} onChange={(mm) => set(c.key, mm)} />
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {tab === "opciones" && <Section title="Opciones">{spec.controls.filter((c) => c.type === "toggle").map(control)}</Section>}
+
+          {tab === "materiales" && (
+            <Section title="Terminaciones">
+              {spec.upholstered && (
+                <div className="space-y-2.5">
+                  <p className="text-sm">
+                    Tapizado: <span className="text-ink-2">{fabricById(config.fabric).name}</span>
+                  </p>
+                  <div className="flex flex-wrap gap-2.5">
+                    {FABRICS.map((f) => (
+                      <button key={f.id} type="button" title={f.name} aria-label={`Tapizado ${f.name}`} aria-pressed={config.fabric === f.id} onClick={() => setConfig((c) => ({ ...c, fabric: f.id }))} className={`swatch size-10 rounded-full border-2 ${config.fabric === f.id ? "border-navy" : "border-surface ring-1 ring-line"}`} style={fabricStyle(f)} />
+                    ))}
+                  </div>
+                </div>
+              )}
+              <Swatches label={spec.bodyLabel} value={config.body} onChange={(body) => setConfig((c) => ({ ...c, body }))} />
+              {spec.frontLabel && <Swatches label={spec.frontLabel} value={config.front} onChange={(front) => setConfig((c) => ({ ...c, front }))} />}
+            </Section>
+          )}
+
+          {tab === "ambiente" && (
+            <Section title="Tu ambiente" hint="Solo para imaginarlo: no cambia el precio">
+              <Segmented
+                value={environment.mode}
+                options={[
+                  { id: "studio", label: "Fondo liso" },
+                  { id: "floor", label: "Con piso" },
+                  { id: "room", label: "Piso y paredes" },
+                ]}
+                onChange={(mode) => setEnvironment((e) => ({ ...e, mode }))}
+              />
+              {/* lo que va colgado muestra su pared aun sobre fondo liso: su color también se elige */}
+              {(environment.mode !== "studio" || hangs) && (
+                <div className="fade-in flex flex-wrap gap-2.5">
+                  {(environment.mode === "room" || hangs) && WALL_COLORS.map((w) => (
+                    <button key={w.id} type="button" title={w.name} aria-label={`Pared ${w.name.toLowerCase()}`} aria-pressed={environment.wall === w.hex} onClick={() => setEnvironment((e) => ({ ...e, wall: w.hex }))} className={`swatch size-9 rounded-full border-2 ${environment.wall === w.hex ? "border-ink" : "border-surface ring-1 ring-line"}`} style={{ background: w.hex }} />
+                  ))}
+                  {environment.mode !== "studio" && FLOORS.map((f) => (
+                    <button key={f.id} type="button" title={f.name} aria-label={`Piso ${f.name.toLowerCase()}`} aria-pressed={environment.floor === f.id} onClick={() => setEnvironment((e) => ({ ...e, floor: f.id }))} className={`swatch size-9 rounded-lg border-2 ${environment.floor === f.id ? "border-ink" : "border-surface ring-1 ring-line"}`} style={{ background: f.swatch }} />
                   ))}
                 </div>
-              </div>
-            )}
-            <Swatches label={spec.bodyLabel} value={config.body} onChange={(body) => setConfig((c) => ({ ...c, body }))} />
-            {spec.frontLabel && <Swatches label={spec.frontLabel} value={config.front} onChange={(front) => setConfig((c) => ({ ...c, front }))} />}
-          </Section>
-
-          <Section title="Tu ambiente" hint="Solo para imaginarlo: no cambia el precio">
-            <Segmented
-              value={environment.mode}
-              options={[
-                { id: "studio", label: "Fondo liso" },
-                { id: "floor", label: "Con piso" },
-                { id: "room", label: "Piso y paredes" },
-              ]}
-              onChange={(mode) => setEnvironment((e) => ({ ...e, mode }))}
-            />
-            {/* lo que va colgado muestra su pared aun sobre fondo liso: su color también se elige */}
-            {(environment.mode !== "studio" || hangs) && (
-              <div className="fade-in flex flex-wrap gap-2.5">
-                {(environment.mode === "room" || hangs) && WALL_COLORS.map((w) => (
-                  <button key={w.id} type="button" title={w.name} aria-label={`Pared ${w.name.toLowerCase()}`} aria-pressed={environment.wall === w.hex} onClick={() => setEnvironment((e) => ({ ...e, wall: w.hex }))} className={`swatch size-9 rounded-full border-2 ${environment.wall === w.hex ? "border-ink" : "border-surface ring-1 ring-line"}`} style={{ background: w.hex }} />
-                ))}
-                {environment.mode !== "studio" && FLOORS.map((f) => (
-                  <button key={f.id} type="button" title={f.name} aria-label={`Piso ${f.name.toLowerCase()}`} aria-pressed={environment.floor === f.id} onClick={() => setEnvironment((e) => ({ ...e, floor: f.id }))} className={`swatch size-9 rounded-lg border-2 ${environment.floor === f.id ? "border-ink" : "border-surface ring-1 ring-line"}`} style={{ background: f.swatch }} />
-                ))}
-              </div>
-            )}
-          </Section>
+              )}
+            </Section>
+          )}
 
           <OtherConfigurators current={family} />
         </div>
@@ -378,7 +397,7 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
                 <span className="hidden min-[420px]:inline">{saved ? "Guardado" : "Guardar"}</span>
               </button>
               <button type="button" onClick={() => setSendOpen(true)} className="btn btn-primary btn-sm h-9 px-3.5 text-[0.8rem]">
-                Enviar al taller
+                Pedir cotización
               </button>
             </div>
           </div>
@@ -391,7 +410,8 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
       )}
       {saveOpen && <SaveSheet saved={saved} suggestedName={nextName(spec.label)} onSave={save} onClose={() => setSaveOpen(false)} />}
       {toast && (
-        <div role="status" className="toast fixed inset-x-3 bottom-28 z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-on-dark shadow-xl lg:bottom-6 lg:left-6 lg:right-auto lg:mx-0">
+        // en el teléfono, arriba sobre el 3D (debajo del logo), para no tapar las solapas ni el precio
+        <div role="status" className="toast fixed inset-x-3 top-[4.1rem] z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-on-dark shadow-xl lg:bottom-6 lg:left-6 lg:right-auto lg:top-auto lg:mx-0">
           <span className="flex-1">{toast.text}</span>
           {toast.href && (
             <Link href={toast.href} className="shrink-0 font-semibold underline underline-offset-4">
@@ -414,8 +434,8 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
 
 /**
  * Lo de un módulo solo: aparece al tocar un módulo en el 3D (queda marcado),
- * con sus controles; lo demás del mueble no cambia. Sin módulo elegido, una
- * línea que explica que se puede.
+ * con sus controles; lo demás del mueble no cambia. La pista de que se puede
+ * tocar va solo sobre el 3D.
  */
 /** "Columna" va en femenino y "Módulo" en masculino: el cartel concuerda con la palabra */
 const fem = (label: string) => label.toLowerCase().endsWith("a");
@@ -423,7 +443,7 @@ const touch = (label: string) => `Tocá ${fem(label) ? "una" : "un"} ${label.toL
 
 function ModulePanel({ label, picked, controls, values, changed, onChange, onReset, onDone }: {
   label: string;
-  picked: number | null;
+  picked: number;
   controls: NonNullable<ReturnType<typeof specById>>["controls"];
   values: Record<string, Value>;
   changed: boolean;
@@ -431,7 +451,6 @@ function ModulePanel({ label, picked, controls, values, changed, onChange, onRes
   onReset: () => void;
   onDone: () => void;
 }) {
-  if (picked === null) return <p className="text-xs text-ink-2 lg:rounded-2xl lg:border lg:border-line lg:px-4 lg:py-3">{touch(label)} en el 3D para {fem(label) ? "cambiarla sola" : "cambiarlo solo"}.</p>;
   return (
     <section className="space-y-4 rounded-2xl border border-navy/30 bg-paper/60 p-4" aria-label={`${label} ${picked + 1}`}>
       <div className="flex items-center justify-between gap-3">

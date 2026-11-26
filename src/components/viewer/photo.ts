@@ -97,6 +97,15 @@ export function photoSet(id: PhotoId): Promise<PhotoSet> {
 }
 
 /**
+ * Se cumple cuando terminaron de bajar (o fallaron) todas las fotos pedidas
+ * hasta ahora: el visor espera esto para mostrar el mueble ya vestido, sin
+ * un primer momento en colores lisos.
+ */
+export function photosSettled(): Promise<void> {
+  return Promise.allSettled([...sets.values()]).then(() => undefined);
+}
+
+/**
  * El color por el que hay que multiplicar la foto para que su promedio quede
  * en el color pedido: así la chapa de nogal se ve del tono del catálogo.
  */

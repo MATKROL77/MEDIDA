@@ -83,18 +83,33 @@ export function Dimension({ label, value, min, max, onChange, disabled, unit = "
 }) {
   const cm = Math.round(value / 10);
   const [draft, setDraft] = useState(String(cm));
+  // cuando lo escrito se pasa del rango y se corrige, se dice por qué cambió
+  const [note, setNote] = useState<string | null>(null);
   const editing = useRef(false);
   useEffect(() => {
     if (!editing.current) setDraft(String(cm));
   }, [cm]);
+  useEffect(() => {
+    if (!note) return;
+    const id = setTimeout(() => setNote(null), 4000);
+    return () => clearTimeout(id);
+  }, [note]);
 
   // el número se aplica al confirmar: mientras se tipea "2" no tiene que
   // saltar al mínimo
   const commit = () => {
     editing.current = false;
     const n = Number(draft);
-    if (Number.isFinite(n) && n > 0) onChange(n * 10);
-    else setDraft(String(cm));
+    if (!Number.isFinite(n) || n <= 0) {
+      setDraft(String(cm));
+      return;
+    }
+    const mm = Math.min(max, Math.max(min, n * 10));
+    if (mm !== n * 10) {
+      setNote(mm === max ? `Máx. ${fmtCm(max)} cm` : `Mín. ${fmtCm(min)} cm`);
+      setDraft(String(Math.round(mm / 10)));
+    } else setNote(null);
+    onChange(mm);
   };
   const id = `dim-${label.replace(/\s/g, "-")}`;
   const pct = ((value - min) / Math.max(1, max - min)) * 100;
@@ -132,13 +147,22 @@ export function Dimension({ label, value, min, max, onChange, disabled, unit = "
         min={min / 10}
         max={max / 10}
         value={cm}
-        onChange={(e) => onChange(Number(e.target.value) * 10)}
+        onChange={(e) => {
+          setNote(null);
+          onChange(Number(e.target.value) * 10);
+        }}
         className="range"
         style={{ "--pct": `${pct}%` } as React.CSSProperties}
       />
+      <p role="status" aria-live="polite" className={`text-right text-xs font-medium text-accent-strong ${note ? "fade-in" : "sr-only"}`}>
+        {note ?? ""}
+      </p>
     </div>
   );
 }
+
+/** 400 → "400"; 22,5 → "22,5": el límite como se escribe en el campo */
+const fmtCm = (mm: number) => (Math.round(mm) % 10 === 0 ? String(Math.round(mm / 10)) : (mm / 10).toLocaleString("es-AR"));
 
 export function Stepper({ label, value, min, max, onChange }: {
   label: string;
@@ -246,24 +270,106 @@ export function useAnimatedNumber(value: number) {
 }
 
 /**
+ * Un botón de la barra del visor: el dibujo y, debajo, qué hace en una
+ * palabra o dos. Los que se prenden y se apagan (abrir, luces) llevan
+ * `pressed`; los que hacen algo una vez (una vista), no.
+ */
+export function Tool({ icon, label, onClick, pressed, title, className = "", ...rest }: {
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+  pressed?: boolean;
+  title?: string;
+  className?: string;
+} & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "title" | "className">) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      title={title ?? label}
+      className={`tool h-auto min-w-[2.85rem] shrink-0 flex-col justify-center gap-0.5 rounded-xl px-1.5 py-1 text-[0.62rem] leading-none sm:min-w-[3.3rem] sm:px-2 sm:text-[0.68rem] ${className}`}
+      {...rest}
+    >
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
+}
+
+export type ViewTool<V extends string> = { id: V; label: string; Icon: (p: { className?: string }) => ReactNode };
+
+/**
+ * La barra del visor, igual en todos los configuradores: primero las vistas
+ * (cada una con su nombre debajo) y después lo que se prende y se apaga. En
+ * el teléfono las vistas van juntas en un botón "Vistas" que las despliega
+ * arriba de la barra: así la barra entra entera en una pantalla de 375 px.
+ */
+export function ViewerToolbar<V extends string>({ views, onView, children }: { views: ViewTool<V>[]; onView: (id: V) => void; children: ReactNode }) {
+  const [menu, setMenu] = useState(false);
+  const [last, setLast] = useState<V | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // tocar afuera o apretar Escape cierra el menú de vistas
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: Event) => {
+      if (!box.current?.contains(e.target as Node)) setMenu(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [menu]);
+  const go = (id: V) => {
+    setLast(id);
+    setMenu(false);
+    onView(id);
+  };
+  const Current = (views.find((v) => v.id === last) ?? views[0]).Icon;
+  return (
+    <div ref={box} className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex flex-col items-center gap-2 px-3">
+      {menu && (
+        <div id="vistas" role="group" aria-label="Vistas" className="toolbar pointer-events-auto fade-in max-w-full overflow-x-auto rounded-2xl [scrollbar-width:none] sm:hidden">
+          {views.map(({ id, label, Icon }) => (
+            <Tool key={id} icon={<Icon />} label={label} title={`Vista ${label.toLowerCase()}`} onClick={() => go(id)} />
+          ))}
+        </div>
+      )}
+      <div className="toolbar pointer-events-auto max-w-full overflow-x-auto rounded-2xl [scrollbar-width:none]">
+        {views.map(({ id, label, Icon }) => (
+          <Tool key={id} icon={<Icon />} label={label} title={`Vista ${label.toLowerCase()}`} onClick={() => go(id)} className="max-sm:hidden" />
+        ))}
+        <Tool icon={<Current />} label="Vistas" title="Elegir desde dónde mirar" aria-expanded={menu} aria-controls="vistas" pressed={menu} onClick={() => setMenu((m) => !m)} className="sm:hidden" />
+        <span className="tool-sep shrink-0" />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
  * En el teléfono, el 3D ocupa la parte de arriba y los controles van abajo:
  * este botón lo agranda hasta casi toda la pantalla, para mirar el mueble, y
  * lo vuelve a achicar. En la computadora no hace falta.
  */
 export function ExpandToggle({ big, onToggle }: { big: boolean; onToggle: () => void }) {
   return (
-    <button
-      type="button"
+    <Tool
       onClick={onToggle}
-      aria-pressed={big}
-      aria-label={big ? "Achicar el 3D" : "Agrandar el 3D"}
+      pressed={big}
+      label={big ? "Achicar" : "Agrandar"}
       title={big ? "Achicar el 3D" : "Agrandar el 3D"}
-      className="tool px-2.5 lg:hidden"
-    >
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {big ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
-      </svg>
-    </button>
+      aria-label={big ? "Achicar el 3D" : "Agrandar el 3D"}
+      className="lg:hidden"
+      icon={
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {big ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
+        </svg>
+      }
+    />
   );
 }
 
@@ -404,20 +510,41 @@ function shrinkSizes() {
 
 /**
  * La seña de que hay más abajo: un puntito que sube por la derecha, como un
- * dedo deslizando, con "Deslizá". Tocarla baja un poco la página.
+ * dedo deslizando. Deslizar hacia arriba (o tocarla) achica el 3D y sube las
+ * opciones del mueble: eso dice el cartel.
  */
 export function SwipeHint({ show }: { show: boolean }) {
   return (
     <button
       type="button"
-      aria-label="Deslizá para ver las opciones"
+      aria-label="Ver las opciones: achica el 3D y sube el panel"
+      title="Deslizá hacia arriba para ver las opciones"
       onClick={() => window.scrollBy({ top: Math.round(window.innerHeight * 0.4), behavior: "smooth" })}
       className={`swipe-hint glass lg:hidden ${show ? "" : "pointer-events-none opacity-0"}`}
     >
       <span className="swipe-track" aria-hidden="true">
         <span className="swipe-dot" />
       </span>
-      <span className="swipe-label">Deslizá</span>
+      <span className="swipe-label">Opciones</span>
     </button>
+  );
+}
+
+/**
+ * Lo que se ve mientras el 3D baja sus texturas y su luz: el fondo del
+ * estudio y un aviso chico. El mueble aparece recién cuando está completo,
+ * y ahí arranca su armado de entrada.
+ */
+export function LoadingVeil({ show }: { show: boolean }) {
+  return (
+    <div
+      aria-hidden={!show}
+      className={`pointer-events-none absolute inset-0 grid place-items-center bg-[#f0efed] transition-opacity duration-500 ${show ? "opacity-100" : "opacity-0"}`}
+    >
+      <div role="status" className="flex flex-col items-center gap-3 text-sm text-ink-2">
+        <span className="size-8 animate-spin rounded-full border-2 border-navy/15 border-t-navy motion-reduce:animate-none" aria-hidden />
+        {show && <span>Preparando el 3D…</span>}
+      </div>
+    </div>
   );
 }
