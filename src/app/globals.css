@@ -478,21 +478,6 @@ body {
       padding: 0.25rem;
     }
   }
-  /* el botón de la decoración: en el teléfono arriba a la izquierda; en la
-     computadora abajo a la izquierda, a la altura del aviso de la foto */
-  .deco-toggle {
-    position: absolute;
-    left: 0.75rem;
-    top: 0.75rem;
-    z-index: 10;
-  }
-  @media (min-width: 1024px) {
-    .deco-toggle {
-      left: 0.85rem;
-      top: auto;
-      bottom: 4.6rem;
-    }
-  }
   /* la seña de deslizar: un puntito que sube por una guía, a la derecha del 3D */
   .swipe-hint {
     position: absolute;

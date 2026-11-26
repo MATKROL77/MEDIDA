@@ -2,7 +2,6 @@
 
 import { useCallback, useState } from "react";
 
-import { IconCamera } from "@/components/icons";
 import type { PhotoStatus } from "@/components/viewer/PhotoMode";
 
 /**
@@ -16,15 +15,6 @@ export function usePhotoMode() {
   const [status, setStatus] = useState<PhotoStatus>({ state: "off", progress: 0 });
   const toggle = useCallback(() => setOn((v) => !v), []);
   return { on, toggle, status, onStatus: setStatus };
-}
-
-export function PhotoToggle({ on, toggle }: { on: boolean; toggle: () => void }) {
-  return (
-    <button type="button" className="tool" aria-pressed={on} onClick={toggle} aria-label="Realismo" title={on ? "Volver al 3D rápido" : "Realismo: la luz calculada con trazado de rayos"}>
-      <IconCamera />
-      <span className="hidden sm:inline">Realismo</span>
-    </button>
-  );
 }
 
 /** cuánto le falta a la foto: aparece solo mientras se calcula o cuando terminó */

@@ -354,6 +354,37 @@ de página. Sin verificar en una placa de video real: la fluidez, el modo
 Realismo (trazado de rayos) con los mapas nuevos y el costo de memoria de
 video (el relieve del roble a 2048 son unos 21 MB cuando se usa roble).
 
+### Auditoría y cambio de marca a Umbral_exp (26/11/2026)
+
+A partir de la auditoría que escribió el dueño ("Auditoría web — MEDIDA →
+Umbral_exp"). Tres agentes en paralelo (sitio, marca, configuradores) y unido
+acá.
+
+- **Marca:** Umbral_exp con el logo de tres barras y "By Matias Colimodio",
+  igual que semirremolques; títulos "%s · Umbral_exp", Open Graph, íconos,
+  imagen para compartir, manifest, mensajes de WhatsApp y mail, páginas
+  legales, mails del servidor. Las frases que usaban MEDIDA como producto se
+  reescribieron según la tabla de la auditoría. No cambian las claves
+  `medida.*`, la cookie `medida_s` ni el dominio.
+- **Sitio:** botón de WhatsApp crema sobre la tarjeta azul, menú del celular
+  con fondo sólido, encabezado legible al pasar por Contacto, aviso de cookies
+  en una barra abajo, grilla de 4 con una octava tarjeta "¿Fabricás otra
+  cosa?" (también en /configuradores/), carrusel en el celular, pie sin
+  /cuenta/ ni /panel/ y con links de 40 px, tipografía Inter en todo, 404 con
+  su título, sitemap con los 7 configuradores y el taller.
+- **Configuradores:** logo que vuelve al inicio (también en /demo/taller/),
+  barra unificada con etiquetas y "Vistas" agrupadas en el celular, "Ver
+  despiece" en vez de "Explotar", "Opciones" en vez de "Deslizá", aviso de
+  diseño recuperado arriba y que se cierra solo, "Máx./Mín." al corregir una
+  medida, "Pedir cotización" en vez de "Enviar al taller", pestañas en las otras
+  6 familias, h1 oculto, título sin la marca repetida, el puff del sillón
+  apagado por defecto, y el visor que espera las texturas antes de armar el
+  mueble (ya no se ve el dibujo plano ni el "fantasma").
+
+Verificado por cada agente: 146 pruebas, tipos, lint y build; 16–18 rutas a
+390 y 1440 sin scroll horizontal; capturas en /home/user/cap-sitio,
+cap-marca y cap-config (fuera del repositorio).
+
 ## Hecho pero sin poder verificarlo en producción
 
 - **Acceso por email.** En producción no hay proveedor de email configurado:

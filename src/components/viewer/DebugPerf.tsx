@@ -1,6 +1,6 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 
 import type { Assembly } from "@/lib/assembly";
@@ -26,6 +26,34 @@ export function DebugPerf({ assembly }: { assembly: Assembly }) {
       alive = false;
     };
   }, []);
+
+  // lo que no depende de la placa de video y se puede medir en cualquier equipo: draw calls,
+  // triángulos, geometrías y texturas vivas, programas de shader
+  // (con el post-procesado hay varias pasadas por cuadro: se suman todas, no solo la última)
+  const gl = useThree((s) => s.gl);
+  const frame = useRef({ calls: 0, triangles: 0 });
+  useEffect(() => {
+    gl.info.autoReset = false;
+    const w = window as unknown as { __medidaBench?: Record<string, unknown> };
+    w.__medidaBench = {
+      ...(w.__medidaBench ?? {}),
+      info: () => ({
+        calls: frame.current.calls,
+        triangles: frame.current.triangles,
+        geometries: gl.info.memory.geometries,
+        textures: gl.info.memory.textures,
+        programs: gl.info.programs?.length ?? 0,
+      }),
+    };
+    return () => {
+      gl.info.autoReset = true;
+    };
+  }, [gl]);
+  // antes que todo lo demás del cuadro: guarda lo del cuadro anterior y vuelve a cero
+  useFrame(() => {
+    if (gl.info.render.calls) frame.current = { calls: gl.info.render.calls, triangles: gl.info.render.triangles };
+    gl.info.reset();
+  }, -1000);
 
   const seen = useRef(false);
   useFrame(() => {

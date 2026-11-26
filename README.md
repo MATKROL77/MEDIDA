@@ -1,11 +1,11 @@
-# MEDIDA
+# Umbral_exp — configuradores 3D (repositorio MEDIDA)
 
 Configuradores 3D de productos a medida para fabricantes, carpinterías y
 comercios. El cliente arma el producto en 3D, lo guarda o lo suma a un carrito
 de consulta y manda la consulta completa; a la empresa le llega con las
 medidas, los materiales, el despiece y el plano de corte.
 
-MEDIDA es el software. No fabrica ni vende muebles.
+Umbral_exp es el software (antes se llamaba MEDIDA). No fabrica ni vende muebles.
 
 - Sitio publicado: https://medida.matiascolimodio.workers.dev
 - Estado verificado y lo que falta: [`MEDIDA_ESTADO.md`](./MEDIDA_ESTADO.md)

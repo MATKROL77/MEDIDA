@@ -79,7 +79,9 @@ export default function Workshop() {
       </nav>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">Orden de producción · {catalog.brand.name}</p>
+          <p className="eyebrow">
+            Orden de producción · <span className="normal-case tracking-normal">{catalog.brand.name}</span>
+          </p>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">Placard a medida</h1>
           <p className="mt-1 text-ink-2">{summary}</p>
         </div>

@@ -155,9 +155,10 @@ async function measure(page, name, fn, results, settle = 600) {
   }
   await page.waitForTimeout(settle);
   const deltas = await page.evaluate(() => window.__bench.stop());
-  const row = { action: name, ...(note && note !== true ? { note } : {}), ...summarize(deltas) };
+  const info = await page.evaluate(() => window.__medidaBench?.info?.() ?? null);
+  const row = { action: name, ...(note && note !== true ? { note } : {}), ...summarize(deltas), ...(info ? { drawCalls: info.calls, triangles: info.triangles, geometries: info.geometries, textures: info.textures, programs: info.programs } : {}) };
   results.push(row);
-  console.log(`  ${name.padEnd(34)} ${String(row.fpsAvg ?? "-").padStart(6)} fps  p1 ${String(row.fpsP1 ?? "-").padStart(6)}  máx ${String(row.maxFrameMs ?? "-").padStart(7)} ms${note && note !== true ? `  (${note})` : ""}`);
+  console.log(`  ${name.padEnd(34)} ${String(row.fpsAvg ?? "-").padStart(6)} fps  p1 ${String(row.fpsP1 ?? "-").padStart(6)}  máx ${String(row.maxFrameMs ?? "-").padStart(7)} ms${info ? `  ${info.calls} draw calls, ${Math.round(info.triangles / 1000)} k triáng.` : ""}${note && note !== true ? `  (${note})` : ""}`);
 }
 
 async function runFamily(browser, family, profileName) {
@@ -287,15 +288,18 @@ const gpu = await (async () => {
 })();
 console.log(`placa de video: ${gpu}${/swiftshader|llvmpipe|software/i.test(gpu) ? "  ← dibujo por software: los fps NO representan un equipo real" : ""}`);
 
-const runs = [];
-for (const family of FAMILIES) {
-  for (const profileName of PROFILE === "both" ? ["desktop", "mobile"] : [PROFILE]) runs.push(await runFamily(browser, family, profileName));
-}
-await browser.close();
-
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const date = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
 await mkdir(path.join(root, "bench"), { recursive: true });
 const file = path.join(root, "bench", `results-${date}.json`);
-await writeFile(file, JSON.stringify({ base: BASE, date: new Date().toISOString(), gpu, software: /swiftshader|llvmpipe|software/i.test(gpu), headed: HEADED, runs }, null, 2));
+const runs = [];
+// se guarda después de cada configurador: si la corrida se corta, lo medido queda
+const save = () => writeFile(file, JSON.stringify({ base: BASE, date: new Date().toISOString(), gpu, software: /swiftshader|llvmpipe|software/i.test(gpu), headed: HEADED, runs }, null, 2));
+for (const family of FAMILIES) {
+  for (const profileName of PROFILE === "both" ? ["desktop", "mobile"] : [PROFILE]) {
+    runs.push(await runFamily(browser, family, profileName));
+    await save();
+  }
+}
+await browser.close();
 console.log(`\nresultados: ${path.relative(root, file)}`);
