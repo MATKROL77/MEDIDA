@@ -38,6 +38,7 @@ export function DebugPerf({ assembly }: { assembly: Assembly }) {
   // (con el post-procesado hay varias pasadas por cuadro: se suman todas, no solo la última)
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
+  const getState = useThree((s) => s.get);
   const frame = useRef({ calls: 0, triangles: 0 });
   // cuadros que dibujó el visor (con el render a pedido, quieto no tiene que sumar)
   const drawn = useRef(0);
@@ -48,6 +49,12 @@ export function DebugPerf({ assembly }: { assembly: Assembly }) {
       ...(w.__medidaBench ?? {}),
       info: () => ({ ...readCounters(gl, frame.current), frames: drawn.current, gate: { ...gateStats } }),
       // qué programas hay (nombre y clave): para saber qué se compiló en una acción
+      // la cámara y el lienzo, para revisar el encuadre
+      camera: () => {
+        const c = getState().camera as { position: { toArray: () => number[] }; zoom: number; fov?: number; aspect?: number };
+        const target = (getState().controls as { target?: { toArray: () => number[] } } | null)?.target?.toArray().map((v) => +v.toFixed(3));
+        return { position: c.position.toArray().map((v) => +v.toFixed(3)), target, zoom: +c.zoom.toFixed(3), fov: c.fov, aspect: c.aspect && +c.aspect.toFixed(3), canvas: [gl.domElement.clientWidth, gl.domElement.clientHeight] };
+      },
       // quién usa un programa (tipo de objeto, de material y su nombre)
       usedBy: (id: number) => {
         const out: string[] = [];
@@ -64,7 +71,7 @@ export function DebugPerf({ assembly }: { assembly: Assembly }) {
     return () => {
       gl.info.autoReset = true;
     };
-  }, [gl, scene]);
+  }, [gl, scene, getState]);
   // antes que todo lo demás del cuadro: guarda lo del cuadro anterior y vuelve a cero
   useFrame(() => {
     drawn.current++;

@@ -427,12 +427,14 @@ function Centered({ assembly, children }: { assembly: Assembly; children: React.
 /** el último encuadre calculado: a qué distancia quedó la cámara y cuánto mide de alto el mueble (m) */
 type FitInfo = { dist: number; height: number; near: number };
 
-function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo }: { assembly: Assembly; view: ViewerProps["view"]; intro: boolean; sway: boolean; framing: number; minRadius: number; fitInfo: { current: FitInfo } }) {
+function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo, onFit }: { assembly: Assembly; view: ViewerProps["view"]; intro: boolean; sway: boolean; framing: number; minRadius: number; fitInfo: { current: FitInfo }; onFit: (distance: number) => void }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
   const size = useThree((s) => s.size);
   const anim = useSceneAnim();
-  const flight = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; snap?: boolean } | null>(null);
+  // `t`: cuánto lleva volando (s). Si algo frena la cámara antes de llegar (un tope de los
+  // controles), el vuelo se termina igual: si no, la escena nunca se quedaba quieta y no se dormía
+  const flight = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; snap?: boolean; t?: number } | null>(null);
   const first = useRef(true);
   // vaivén: desde qué ángulo oscila, desde cuándo, y si la persona tiene la cámara
   const swing = useRef({ base: 0, since: 0, held: false, releasedAt: -Infinity, flying: true });
@@ -453,6 +455,9 @@ function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo }:
     });
     // lo más cerca de la cámara (el canto de adelante) se ve más alto que el centro
     fitInfo.current = { dist: f.distance, height: dims[1] * MM, near: 0.5 * Math.max(dims[0], dims[2]) * MM };
+    // la distancia máxima de los controles tiene que dejar llegar al encuadre (un sillón de 3,6 m en
+    // un teléfono parado pide más de los 9 m del ambiente armado y quedaba cortado a los costados)
+    onFit(f.distance);
     return { pos: new THREE.Vector3(...f.position), target: new THREE.Vector3(...f.target) };
   };
 
@@ -517,11 +522,14 @@ function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo }:
         flight.current = null;
         return;
       }
-      const k = 1 - Math.exp(-clampDt(dt) * 3.2);
+      const d = clampDt(dt);
+      const k = 1 - Math.exp(-d * 3.2);
       camera.position.lerp(f.pos, k);
       controls.target.lerp(f.target, k);
       controls.update();
-      if (camera.position.distanceTo(f.pos) < 0.003 && controls.target.distanceTo(f.target) < 0.003) flight.current = null;
+      f.t = (f.t ?? 0) + d;
+      // a los 3 s de vuelo ya llegó (queda menos de una diezmilésima del camino) o algo la frenó
+      if ((camera.position.distanceTo(f.pos) < 0.003 && controls.target.distanceTo(f.target) < 0.003) || f.t > 3) flight.current = null;
       return;
     }
     if (!sway) return;
@@ -1039,6 +1047,9 @@ function SceneContents(props: ContentsProps) {
   const anim = useSceneAnim();
   const gate = useTextureGate(anim, props.intro !== false, props.qualityReady);
   const fitInfo = useRef<FitInfo>({ dist: 0, height: 0, near: 0 });
+  // la distancia del último encuadre: los controles dejan alejarse al menos un poco más que eso
+  const [fitDist, setFitDist] = useState(0);
+  const onFit = useCallback((d: number) => setFitDist((prev) => (Math.abs(prev - d) < 0.01 ? prev : d)), []);
   const settings = props.qualityState.settings;
   // la sombra de apoyo nítida en los niveles alto y medio
   const hq = props.qualityState.level !== "baja";
@@ -1079,7 +1090,7 @@ function SceneContents(props: ContentsProps) {
       <ShadowGate />
       {/* el trazado de rayos, las capturas y la calidad fija necesitan cuadros sin parar */}
       <Sleeper keepAwake={props.photoOn || props.awake || !!props.countFrames || !!props.sway} still={props.still} onStill={props.onStill} activeAt={() => anim.activeAt} />
-      {gate.open && <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} fitInfo={fitInfo} />}
+      {gate.open && <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} fitInfo={fitInfo} onFit={onFit} />}
       <OrbitControls
         makeDefault
         // en los niveles que lo piden, la resolución baja un poco mientras se gira (ver `targetDpr`)
@@ -1092,7 +1103,7 @@ function SceneContents(props: ContentsProps) {
         rotateSpeed={0.75}
         zoomSpeed={0.8}
         minDistance={0.6}
-        maxDistance={props.confine ? 9 : 18}
+        maxDistance={Math.max(props.confine ? 9 : 18, fitDist * 1.15)}
         minPolarAngle={props.confine ? 0.5 : 0}
         maxPolarAngle={props.confine ? 1.52 : Math.PI}
         // contra una pared no se puede ir por detrás; lo suelto se rodea entero
