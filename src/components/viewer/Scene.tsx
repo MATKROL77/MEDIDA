@@ -4,7 +4,7 @@ import { Edges, Environment, Lightformer, OrbitControls, PerformanceMonitor, Sof
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
-import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
@@ -22,6 +22,7 @@ import type { FloorType } from "./constants";
 import { Grounding } from "./Grounding";
 import { washMaterial } from "./ledWash";
 import { createPhotoBus, photoCapable, type PhotoBus, PhotoMode, type PhotoStatus } from "./PhotoMode";
+import { photosSettled } from "./photo";
 import { backdropColor, Room, type Walls } from "./Room";
 
 export type ViewName = "front" | "three" | "side" | "top" | "back";
@@ -69,6 +70,12 @@ export type ViewerProps = {
   framing?: number;
   /** acercamiento que cambia en vivo: el visor del teléfono se achica al deslizar sin cambiar el tamaño del lienzo */
   zoom?: { current: number };
+  /**
+   * Qué parte del alto del lienzo se ve (1 = todo): el visor del teléfono,
+   * achicado, muestra solo la franja del medio. Con esto el acercamiento en
+   * vivo nunca deja un mueble alto cortado arriba y abajo.
+   */
+  visible?: { current: number };
   /** fija la calidad, como ?calidad= en la dirección; la herramienta de capturas la cambia en vivo */
   quality?: "alta" | "baja";
   /** cuenta los cuadros dibujados en window.__medidaFrames, para la herramienta de capturas */
@@ -400,7 +407,10 @@ function Centered({ assembly, children }: { assembly: Assembly; children: React.
  * Cámara: vuela suave a cada vista y se reencuadra cuando cambia el tamaño.
  * Si la persona agarra la cámara, el vuelo se corta y manda ella.
  */
-function CameraRig({ assembly, view, intro, sway, framing, minRadius }: { assembly: Assembly; view: ViewerProps["view"]; intro: boolean; sway: boolean; framing: number; minRadius: number }) {
+/** el último encuadre calculado: a qué distancia quedó la cámara y cuánto mide de alto el mueble (m) */
+type FitInfo = { dist: number; height: number; near: number };
+
+function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo }: { assembly: Assembly; view: ViewerProps["view"]; intro: boolean; sway: boolean; framing: number; minRadius: number; fitInfo: { current: FitInfo } }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
   const size = useThree((s) => s.size);
@@ -427,6 +437,8 @@ function CameraRig({ assembly, view, intro, sway, framing, minRadius }: { assemb
     const across = Math.max(Math.abs(dir.x), Math.abs(dir.z)) > 0 ? (Math.abs(dir.x) * dims[2] + Math.abs(dir.z) * dims[0]) / Math.hypot(dir.x, dir.z) : dims[0];
     const wide = ((0.5 * Math.max(across, dims[0] * 0.85) * MM) / Math.tan(hfov / 2)) * 1.12 + 0.5 * Math.min(dims[0], dims[2]) * MM;
     dist = Math.max(dist, wide);
+    // lo más cerca de la cámara (el canto de adelante) se ve más alto que el centro
+    fitInfo.current = { dist, height: dims[1] * MM, near: 0.5 * Math.max(dims[0], dims[2]) * MM };
     const target = new THREE.Vector3(0, dims[1] * 0.46 * MM, 0);
     return { pos: target.clone().addScaledVector(dir.clone().normalize(), dist), target };
   };
@@ -891,11 +903,32 @@ function ShadowGate() {
   return null;
 }
 
-/** el acercamiento en vivo del visor del teléfono (ver `useScrollShrink`) */
-function ViewZoom({ zoom }: { zoom?: { current: number } }) {
+/**
+ * Del alto que se ve, lo que puede ocupar el mueble con el visor achicado: el
+ * resto es para el logo arriba y la barra abajo. Un mueble que agrandado ya
+ * ocupa más (hasta el tope) conserva esa proporción, así el visor no salta.
+ */
+const TALL_SHARE = [0.62, 0.66] as const;
+
+/**
+ * El acercamiento en vivo del visor del teléfono (ver `useScrollShrink`).
+ * Achicado, el visor muestra solo la franja del medio del lienzo: si el
+ * mueble es alto y angosto (un placard de 60 cm), con el acercamiento pedido
+ * quedaba cortado arriba y abajo. Se acerca lo pedido, pero nunca tanto que
+ * el alto del mueble (según el encuadre, no el pellizco de la persona) se
+ * pase de la franja que se ve.
+ */
+function ViewZoom({ zoom, visible, fitInfo }: { zoom?: { current: number }; visible?: { current: number }; fitInfo: { current: FitInfo } }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   useFrame(() => {
-    const z = zoom?.current ?? 1;
+    let z = zoom?.current ?? 1;
+    const { dist, height, near } = fitInfo.current;
+    if (visible && dist > near && height > 0) {
+      // cuánto del alto del lienzo ocupa el mueble sin acercar
+      const share = height / (2 * (dist - near) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+      const limit = Math.min(TALL_SHARE[1], Math.max(TALL_SHARE[0], share));
+      z = Math.min(z, (visible.current * limit) / share);
+    }
     if (Math.abs(camera.zoom - z) < 1e-4) return;
     camera.zoom = z;
     camera.updateProjectionMatrix();
@@ -905,6 +938,63 @@ function ViewZoom({ zoom }: { zoom?: { current: number } }) {
 
 /** foto HDR de un estudio fotográfico real (Poly Haven, CC0): reflejos y luz de relleno creíbles */
 export const STUDIO_HDRI = "/env/studio_small_09-1k.hdr";
+
+/** se monta recién cuando la foto del estudio terminó de bajar (adentro del mismo Suspense) */
+function Mounted({ onMount }: { onMount: () => void }) {
+  useEffect(() => onMount(), [onMount]);
+  return null;
+}
+
+/** avisa afuera cuando el mueble ya se dibujó al menos un par de cuadros */
+function Drawn({ onDrawn }: { onDrawn?: () => void }) {
+  const frames = useRef(0);
+  const done = useRef(false);
+  useFrame(() => {
+    if (done.current || ++frames.current < 2) return;
+    done.current = true;
+    onDrawn?.();
+  });
+  return null;
+}
+
+/** lo más que se espera a las texturas antes de mostrar el mueble igual (con sus colores lisos) */
+const TEXTURE_WAIT_MS = 9000;
+
+/**
+ * El mueble aparece recién con sus texturas y la luz del estudio ya bajadas:
+ * nunca se ve un primer momento en colores lisos que después cambia. Recién
+ * ahí arranca el armado de entrada (y el vuelo de la cámara), con el reloj de
+ * la escena puesto en ese momento.
+ */
+function useTextureGate(anim: SceneAnim, intro: boolean) {
+  const [envReady, setEnvReady] = useState(false);
+  const [open, setOpen] = useState(false);
+  const onEnv = useCallback(() => setEnvReady(true), []);
+  useEffect(() => {
+    if (open) return;
+    let alive = true;
+    const go = () => {
+      if (!alive) return;
+      alive = false;
+      const now = performance.now();
+      anim.bornAt = now;
+      // sin entrada: lo que se monta en el primer momento aparece ya armado
+      if (!intro) anim.settledUntil = now + 500;
+      anim.activeAt = now;
+      setOpen(true);
+    };
+    const cap = setTimeout(go, TEXTURE_WAIT_MS);
+    // las fotos del juego de materiales ya se pidieron al armarlo: se espera a que lleguen
+    if (envReady) void photosSettled().then(go);
+    return () => {
+      alive = false;
+      clearTimeout(cap);
+    };
+    // anim es el mismo durante toda la vida de la escena
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [envReady, open]);
+  return { open, onEnv };
+}
 
 function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoOn: boolean; mobile: boolean; awake: boolean; still: boolean; onStill: (still: boolean) => void }) {
   // las terminaciones propias de alguna hoja, en una clave estable: el juego de materiales solo cambia si cambian ellas
@@ -916,6 +1006,9 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
   useEffect(() => () => disposeKit(kit), [kit]);
   const { min, max } = props.assembly.bounds;
   const span = Math.max(max[0] - min[0], max[2] - min[2], max[1]);
+  const anim = useSceneAnim();
+  const gate = useTextureGate(anim, props.intro !== false);
+  const fitInfo = useRef<FitInfo>({ dist: 0, height: 0, near: 0 });
 
   return (
     <>
@@ -924,16 +1017,18 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
           el metal y el laqueado reflejen ventanas y paneles de luz de verdad */}
       <Suspense fallback={<StudioFallback />}>
         <Environment files={STUDIO_HDRI} />
+        <Mounted onMount={gate.onEnv} />
       </Suspense>
       <KeyLight span={span} shape={props.config.shape} rich={!!props.confine} />
       {/* sombras de borde difuso, que se abren con la distancia, como bajo el softbox grande de un estudio */}
       <SoftShadows size={25} samples={8} focus={0.55} />
-      <Wardrobe props={props} kit={kit} hq={props.hq} />
-      <ViewZoom zoom={props.zoom} />
+      {gate.open && <Wardrobe props={props} kit={kit} hq={props.hq} />}
+      {gate.open && <Drawn onDrawn={props.onReady} />}
+      <ViewZoom zoom={props.zoom} visible={props.visible} fitInfo={fitInfo} />
       <ShadowGate />
       {/* el trazado de rayos, las capturas y la calidad fija necesitan cuadros sin parar */}
       <Sleeper keepAwake={props.photoOn || props.awake || !!props.countFrames || !!props.sway} still={props.still} onStill={props.onStill} />
-      <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} />
+      {gate.open && <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} fitInfo={fitInfo} />}
       <OrbitControls
         makeDefault
         enabled={props.orbit !== "none"}
@@ -1019,7 +1114,6 @@ export default function Scene(props: ViewerProps) {
   const [capable, setCapable] = useState(false);
   const [mobile] = useState(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
   const photoOn = !!props.photo && capable && !forcedLow;
-  const { onReady } = props;
   // al grabar un video, el guion lee el estado de puertas, cajones y luces
   // cuadro a cuadro para poner los sonidos donde de verdad se mueven las cosas
   useEffect(() => {
@@ -1035,10 +1129,8 @@ export default function Scene(props: ViewerProps) {
         frameloop={props.paused ? "never" : "always"}
         gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
         camera={{ position: [4, 3, 7], fov: 34, near: 0.05, far: 80 }}
-        onCreated={({ gl }) => {
-          setCapable(photoCapable(gl));
-          onReady?.();
-        }}
+        // onReady llega desde adentro, cuando el mueble ya se dibujó con sus texturas (ver useTextureGate)
+        onCreated={({ gl }) => setCapable(photoCapable(gl))}
       >
         {/* la calidad baja sola si el equipo no llega a 60 cuadros */}
         <PerformanceMonitor

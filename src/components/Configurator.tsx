@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   IconBack,
   IconBulb,
+  IconCamera,
   IconDoor,
   IconExplode,
   IconFront,
@@ -16,16 +17,16 @@ import {
   IconXray,
 } from "@/components/icons";
 import { LayoutIcon } from "@/components/LayoutIcon";
-import { Poster } from "@/components/Poster";
 import { OtherConfigurators } from "@/components/OtherConfigurators";
 import { SendSheet } from "@/components/SendSheet";
 import { Watermark } from "@/components/Watermark";
 import { SaveSheet, type SaveChoice } from "@/components/designs/SaveSheet";
 import { ContactLink } from "@/components/site/ContactLink";
+import { Logo } from "@/components/site/Logo";
 import { IconCheck, IconClose, IconDecor, IconHeart, IconWhatsapp } from "@/components/site/icons";
-import { Dimension, DimensionCards, ExpandToggle, OptionCard, Section, Segmented, Stepper, Swatches, SwipeHint, Toggle, useAnimatedNumber, usePortraitPhone, useScrollShrink } from "@/components/controls";
+import { Dimension, DimensionCards, ExpandToggle, LoadingVeil, OptionCard, Section, Segmented, Stepper, Swatches, SwipeHint, Toggle, Tool, ViewerToolbar, useAnimatedNumber, usePortraitPhone, useScrollShrink, type ViewTool } from "@/components/controls";
 import { FLOORS, WALL_COLORS, type FloorType } from "@/components/viewer/constants";
-import { PhotoBadge, PhotoToggle, usePhotoMode } from "@/components/PhotoControls";
+import { PhotoBadge, usePhotoMode } from "@/components/PhotoControls";
 import type { ViewName } from "@/components/viewer/Scene";
 import { catalog, type HandleType } from "@/lib/catalog";
 import {
@@ -62,6 +63,7 @@ import { drawerGroupsOf, leavesOf, openOffsets, toggleLeaf } from "@/lib/motion"
 import { buildOrderPdf, type OrderPdf } from "@/lib/orderPdf";
 import { shrinkImage } from "@/lib/preview";
 import { currentQuery, rememberQuery } from "@/lib/query";
+import { site } from "@/lib/site";
 import { decimal, money, quote } from "@/lib/quote";
 import { decodeConfig, designSummary, encodeConfig, orderMessage } from "@/lib/share";
 import type { Workshop } from "@/lib/workshop";
@@ -71,7 +73,16 @@ const FAMILY = "placares";
 /** después de cuántos cambios se le cuenta a la persona que esto se puede tener en su empresa */
 const PITCH_AFTER_CHANGES = 8;
 
-type Toast = { text: string; href?: string; hrefLabel?: string; action?: { label: string; run: () => void } };
+type Toast = { text: string; href?: string; hrefLabel?: string; action?: { label: string; run: () => void }; ms?: number };
+
+/** las vistas de la barra, en el mismo orden y con los mismos nombres en todos los configuradores */
+const VIEWS: ViewTool<ViewName>[] = [
+  { id: "front", label: "Frente", Icon: IconFront },
+  { id: "three", label: "3/4", Icon: IconThree },
+  { id: "side", label: "Costado", Icon: IconSide },
+  { id: "top", label: "Arriba", Icon: IconTop },
+  { id: "back", label: "Atrás", Icon: IconBack },
+];
 
 type Tab = "forma" | "interior" | "frentes" | "luz" | "color";
 const TABS: { id: Tab; label: string }[] = [
@@ -92,7 +103,7 @@ function shareLink(config: WardrobeConfig, path = "/demo/") {
 
 /**
  * El configurador de placares. `workshop` es la empresa dueña del configurador:
- * a ella le llegan las consultas. Sin `workshop` es la demo de MEDIDA, donde
+ * a ella le llegan las consultas. Sin `workshop` es la demo del sitio, donde
  * además se pueden guardar diseños y armar un carrito de consulta.
  */
 export default function Configurator({ workshop = null, initial, onInquiry }: {
@@ -160,6 +171,8 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
             setConfig(restored);
             setToast({
               text: "Recuperamos el diseño que estabas armando.",
+              // en el teléfono va arriba del 3D y se va solo enseguida: no tapa las opciones
+              ms: 4000,
               action: {
                 label: "Empezar de cero",
                 run: () => {
@@ -240,7 +253,7 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
 
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => setToast(null), 7000);
+    const id = setTimeout(() => setToast(null), toast.ms ?? 7000);
     return () => clearTimeout(id);
   }, [toast]);
 
@@ -348,9 +361,11 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
     <div className="lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_440px]">
       {/* visor: arriba en el teléfono, a la izquierda en pantalla grande. En el
           teléfono queda fijo mientras se recorren las opciones, para ver cada cambio */}
-      <section ref={sectionRef} className={`sticky top-0 z-20 overflow-hidden max-lg:rounded-b-[1.75rem] lg:relative lg:z-auto lg:h-full ${portrait ? "h-[78dvh]" : "h-[max(46dvh,300px)]"}`}>
-        <Poster config={config} assembly={result.assembly} />
-        <div ref={canvasRef} className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
+      <section ref={sectionRef} className={`sticky top-0 z-20 overflow-hidden bg-[#f0efed] max-lg:rounded-b-[1.75rem] lg:relative lg:z-auto lg:h-full ${portrait ? "h-[78dvh]" : "h-[max(46dvh,300px)]"}`}>
+        <h1 className="sr-only">{workshop ? `Configurador de placares de ${workshop.name}` : "Configurador de placares a medida"}</h1>
+        {/* hasta que el 3D tiene sus texturas no se muestra nada a medio cargar: solo el aviso */}
+        <LoadingVeil show={!ready} />
+        <div ref={canvasRef} className={`absolute inset-0 transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"}`}>
           <Viewer3D
             config={config}
             assembly={deco ? clothed : result.assembly}
@@ -364,9 +379,10 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
             lights={lights}
             environment={environment}
             view={view}
-            onReady={() => setTimeout(() => setReady(true), 120)}
+            onReady={() => setReady(true)}
             captureRef={captureRef}
             zoom={shrink.zoom}
+            visible={shrink.visible}
             framing={portrait ? 0.82 : undefined}
             photo={photo.on}
             onPhoto={photo.onStatus}
@@ -374,33 +390,28 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
         </div>
         <PhotoBadge status={photo.status} />
         <SwipeHint show={portrait && shrink.atTop} />
-        {/* abajo a la izquierda, a la altura del aviso de la foto realista */}
-        <button
-          type="button"
-          aria-pressed={deco}
-          onClick={() => setDeco((d) => !d)}
-          className="glass deco-toggle flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium"
-          title={deco ? "Sacar la decoración" : "Mostrar la decoración"}
-        >
-          <IconDecor width={15} height={15} />
-          {deco ? "Con decoración" : "Sin decoración"}
-        </button>
+        {/* abajo a la izquierda, encima de la barra y a la altura del aviso de la foto realista */}
+        <DecoToggle on={deco} toggle={() => setDeco((d) => !d)} className="absolute bottom-[4.6rem] left-3 z-10 lg:left-[0.85rem]" />
 
         <Watermark />
 
         <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 p-3 sm:p-4">
-          <div className="flex flex-col items-start gap-2">
           {workshop ? (
             <div className="pointer-events-auto rounded-2xl bg-surface/90 px-4 py-2.5 shadow-sm backdrop-blur">
               <p className="font-display text-base font-semibold leading-tight">{workshop.name}</p>
               <p className="text-xs text-ink-2">{catalog.brand.tagline}</p>
             </div>
-          ) : null}
-          </div>
+          ) : (
+            // la salida al inicio: sin ella, quien entra directo a la demo queda encerrado
+            <Link href="/" aria-label={`${site.name}, inicio`} className="glass pointer-events-auto flex h-10 items-center rounded-full px-3.5 transition-colors hover:bg-surface/80">
+              <Logo compact />
+            </Link>
+          )}
           {demo && (
             <Link
               href="/mis-disenos/"
-              className="pointer-events-auto flex items-center gap-2 rounded-full bg-surface/90 px-3.5 py-2 text-sm font-medium shadow-sm backdrop-blur transition-colors hover:bg-surface"
+              aria-label="Mis diseños"
+              className="pointer-events-auto flex h-10 items-center gap-2 rounded-full bg-surface/90 px-3.5 text-sm font-medium shadow-sm backdrop-blur transition-colors hover:bg-surface"
             >
               <IconHeart width={17} height={17} />
               <span className="hidden sm:inline">Mis diseños</span>
@@ -409,56 +420,14 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
           )}
         </header>
 
-        <div className="absolute inset-x-0 bottom-3 z-10 flex justify-center px-3">
-          <div className="toolbar max-w-full overflow-x-auto [scrollbar-width:none]">
-            {(
-              [
-                ["front", "Frente", IconFront],
-                ["three", "3/4", IconThree],
-                ["side", "Costado", IconSide],
-                ["top", "Arriba", IconTop],
-                ["back", "Atrás", IconBack],
-              ] as const
-            ).map(([id, label, Icon]) => (
-              <button
-                key={id}
-                type="button"
-                // en el teléfono no entran todas: arriba y atrás quedan para pantallas más anchas
-                className={`tool px-2.5 ${id === "top" || id === "back" ? "hidden sm:inline-flex" : ""}`}
-                title={`Vista ${label.toLowerCase()}`}
-                onClick={() => goView(id)}
-              >
-                <Icon />
-                <span className="hidden 2xl:inline">{label}</span>
-              </button>
-            ))}
-            <span className="tool-sep shrink-0" />
-            {config.doors !== "none" && (
-              <button type="button" className="tool" aria-pressed={open} onClick={toggleOpen} aria-label={open ? "Cerrar" : "Abrir"} title={open ? "Cerrar" : "Abrir"}>
-                <IconDoor />
-                <span className="hidden sm:inline">{open ? "Cerrar" : "Abrir"}</span>
-              </button>
-            )}
-            {config.doors !== "none" && (
-              <button type="button" className="tool" aria-pressed={xray} onClick={() => setXray((x) => !x)} title="Ver adentro sin abrir">
-                <IconXray />
-                <span className="hidden sm:inline">Ver adentro</span>
-              </button>
-            )}
-            <PhotoToggle on={photo.on} toggle={photo.toggle} />
-            <button type="button" className="tool max-lg:hidden" aria-pressed={explode} onClick={() => setExplode((x) => !x)} title="Separar las piezas">
-              <IconExplode />
-              <span className="hidden sm:inline">Explotar</span>
-            </button>
-            {lit && (
-              <button type="button" className="tool" aria-pressed={lights} onClick={() => setLights((l) => !l)} title="Encender las luces">
-                <IconBulb />
-                <span className="hidden sm:inline">Luces</span>
-              </button>
-            )}
-            <ExpandToggle big={portrait && shrink.expanded} onToggle={() => (shrink.expanded ? shrink.collapse() : shrink.expand())} />
-          </div>
-        </div>
+        <ViewerToolbar views={VIEWS} onView={goView}>
+          {config.doors !== "none" && <Tool icon={<IconDoor />} label={open ? "Cerrar" : "Abrir"} pressed={open} onClick={toggleOpen} title={open ? "Cerrar las puertas" : "Abrir las puertas"} />}
+          {config.doors !== "none" && <Tool icon={<IconXray />} label="Ver adentro" pressed={xray} onClick={() => setXray((x) => !x)} title="Ver adentro sin abrir" />}
+          {lit && <Tool icon={<IconBulb />} label="Luces" pressed={lights} onClick={() => setLights((l) => !l)} title="Encender las luces" />}
+          <Tool icon={<IconCamera />} label="Realismo" pressed={photo.on} onClick={photo.toggle} title={photo.on ? "Volver al 3D rápido" : "Realismo: la luz calculada con trazado de rayos"} />
+          <Tool icon={<IconExplode />} label="Ver despiece" pressed={explode} onClick={() => setExplode((x) => !x)} title="Separar las piezas" className="max-lg:hidden" />
+          <ExpandToggle big={portrait && shrink.expanded} onToggle={() => (shrink.expanded ? shrink.collapse() : shrink.expand())} />
+        </ViewerToolbar>
       </section>
       {/* lo que el 3D se achica lo ocupa este espacio: el panel queda pegado a su borde */}
       {portrait && <div ref={spacerRef} aria-hidden="true" className="lg:hidden" />}
@@ -996,13 +965,13 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
           )}
 
           <Link href={`/demo/taller/?c=${encodeConfig(config)}`} className="link-arrow text-sm">
-            Ver lo que le llega al taller
+            Ver lo que recibiría el fabricante
           </Link>
 
           {demo && <OtherConfigurators current={FAMILY} />}
 
           {showPitch && (
-            <aside className="fade-in relative rounded-2xl bg-paper p-4 pr-10" aria-label="MEDIDA para empresas">
+            <aside className="fade-in relative rounded-2xl bg-paper p-4 pr-10" aria-label="Configuradores para empresas">
               <p className="text-sm font-semibold">¿Tenés una empresa?</p>
               <p className="mt-1 text-sm leading-relaxed text-ink-2">Podés tener un configurador como este en tu propia web.</p>
               <ContactLink channel="whatsapp" interest="demo" placement="demo-panel" className="btn btn-primary btn-sm mt-3">
@@ -1049,7 +1018,7 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
                 </button>
               )}
               <button type="button" onClick={openSend} className="btn btn-primary btn-sm h-9 px-3.5 text-[0.8rem]">
-                Enviar al taller
+                Pedir cotización
               </button>
             </div>
           </div>
@@ -1080,7 +1049,7 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
       {saveOpen && <SaveSheet saved={saved} suggestedName={nextName("Placard")} onSave={save} onClose={() => setSaveOpen(false)} />}
 
       {toast && (
-        <div role="status" className="toast fixed inset-x-3 bottom-28 z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-on-dark shadow-xl lg:bottom-6 lg:left-6 lg:right-auto lg:mx-0">
+        <div role="status" className={TOAST_CLASS}>
           <span className="flex-1">{toast.text}</span>
           {toast.href && (
             <Link href={toast.href} className="shrink-0 font-semibold underline underline-offset-4">
@@ -1108,7 +1077,24 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
   );
 }
 
-// el 3D sólo existe en el navegador; mientras carga se ve la vista de frente
+/**
+ * Los avisos: en el teléfono, arriba, sobre el 3D (debajo del logo), para no
+ * tapar las solapas ni el precio; en la computadora, abajo a la izquierda.
+ */
+const TOAST_CLASS =
+  "toast fixed inset-x-3 top-[4.1rem] z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-on-dark shadow-xl lg:bottom-6 lg:left-6 lg:right-auto lg:top-auto lg:mx-0";
+
+/** con o sin la ropa y los accesorios adentro: para verlo en uso; no cambia el despiece ni el precio */
+function DecoToggle({ on, toggle, className = "" }: { on: boolean; toggle: () => void; className?: string }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={toggle} className={`glass flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium ${className}`} title={on ? "Sacar la decoración" : "Mostrar la decoración"}>
+      <IconDecor width={15} height={15} />
+      {on ? "Con decoración" : "Sin decoración"}
+    </button>
+  );
+}
+
+// el 3D sólo existe en el navegador; mientras carga (y bajan sus texturas) se ve el aviso de carga
 const Viewer3D = dynamic(() => import("@/components/viewer/Scene"), { ssr: false, loading: () => null });
 
 function LedChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
