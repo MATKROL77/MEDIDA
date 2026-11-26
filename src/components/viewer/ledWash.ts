@@ -123,19 +123,54 @@ export function washMaterial(kit: object): WashMaterial {
   return m;
 }
 
-/** la malla de la luz de una tira, en metros, centrada en la caja del hueco */
-export function washGeometry(part: Part): THREE.BufferGeometry | null {
-  if (!part.wash) return null;
+/**
+ * La malla de la luz de una tira, en metros, centrada en la caja del hueco.
+ * Con `g`, escribe sobre esa misma geometría si tiene la misma cantidad de
+ * caras (lo normal al cambiar una medida): no crea otra.
+ */
+export function updateWashGeometry(g: THREE.BufferGeometry | null, part: Part): THREE.BufferGeometry | null {
+  if (!part.wash) {
+    g?.dispose();
+    return null;
+  }
   const mesh = washMesh(part.size, part.wash);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(mesh.position.map((v) => v * MM), 3));
-  g.setAttribute("rel", new THREE.Float32BufferAttribute(mesh.rel, 3));
-  g.setAttribute("aim", new THREE.Float32BufferAttribute(mesh.aim, 4));
-  g.setAttribute("edge", new THREE.Float32BufferAttribute(mesh.edge, 4));
-  g.setAttribute("span", new THREE.Float32BufferAttribute(mesh.span, 1));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(mesh.uv, 2));
-  g.setIndex(mesh.index);
+  const count = mesh.position.length / 3;
+  if (g && (g.getAttribute("position").count !== count || g.index?.count !== mesh.index.length)) {
+    g.dispose();
+    g = null;
+  }
+  const data: [string, number[], number, number][] = [
+    ["position", mesh.position, 3, MM],
+    ["rel", mesh.rel, 3, 1],
+    ["aim", mesh.aim, 4, 1],
+    ["edge", mesh.edge, 4, 1],
+    ["span", mesh.span, 1, 1],
+    ["uv", mesh.uv, 2, 1],
+  ];
+  if (!g) {
+    g = new THREE.BufferGeometry();
+    for (const [name, values, size, k] of data) g.setAttribute(name, new THREE.Float32BufferAttribute(k === 1 ? values : values.map((v) => v * k), size));
+    g.setIndex(mesh.index);
+    return g;
+  }
+  for (const [name, values, , k] of data) {
+    const a = g.getAttribute(name) as THREE.BufferAttribute;
+    const out = a.array as Float32Array;
+    for (let i = 0; i < values.length; i++) out[i] = values[i] * k;
+    a.needsUpdate = true;
+  }
+  const index = g.index!;
+  (index.array as Uint16Array | Uint32Array).set(mesh.index);
+  index.needsUpdate = true;
+  g.boundingBox = null;
+  g.boundingSphere = null;
+  g.userData.rev = ((g.userData.rev as number | undefined) ?? 0) + 1;
   return g;
+}
+
+/** la malla de la luz de una tira, nueva */
+export function washGeometry(part: Part): THREE.BufferGeometry | null {
+  return updateWashGeometry(null, part);
 }
 
 /**

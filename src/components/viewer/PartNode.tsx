@@ -11,7 +11,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import type { Part } from "@/lib/assembly";
 
 import { BOUNCY, clampDt, doorProgress, FIRM, FLY, spring, springFor, SpringVec, step, useSceneAnim } from "./anim";
-import { garmentGeometry } from "./garments";
+import { buildGarment, garmentKey } from "./garments";
 import { touch } from "./batching";
 import { stripOrientation, stripShape, updateWashGeometry, washMaterial } from "./ledWash";
 import type { MaterialKit } from "./materials";
@@ -144,7 +144,7 @@ type Held = { key: string; geometry: THREE.BufferGeometry; size: number[] };
 const slowShapes = new Map<string, { geometry: THREE.BufferGeometry; size: number[]; refs: number }>();
 /** las que ya nadie usa, de la más vieja a la más nueva: se guardan unas cuantas por si se vuelve */
 const idleShapes: string[] = [];
-const IDLE_SHAPES = 48;
+const IDLE_SHAPES = 96;
 function acquireShape(key: string, size: number[], build: () => THREE.BufferGeometry): Held {
   let e = slowShapes.get(key);
   if (!e) {
@@ -169,6 +169,90 @@ function releaseShape(key: string) {
       slowShapes.delete(old);
     }
   }
+}
+
+/**
+ * Las formas que hay que armar se arman de a poco: unos milisegundos por vez y
+ * el resto en la próxima vuelta, así agregar un módulo con su ropa no traba un
+ * cuadro entero armando treinta prendas juntas.
+ */
+const BUILD_BUDGET_MS = 6;
+const buildQueue: (() => void)[] = [];
+let pumping = false;
+function pumpBuilds() {
+  const t0 = performance.now();
+  while (buildQueue.length && performance.now() - t0 < BUILD_BUDGET_MS) buildQueue.shift()!();
+  if (buildQueue.length) setTimeout(pumpBuilds, 0);
+  else pumping = false;
+}
+function scheduleBuild(job: () => void) {
+  buildQueue.push(job);
+  if (!pumping) {
+    pumping = true;
+    setTimeout(pumpBuilds, 0);
+  }
+}
+
+/** cuánto tiene que quedarse quieta una medida para rehacer la forma a la medida nueva (ms) */
+const SETTLE_MS = 260;
+
+/**
+ * Una forma lenta de armar, a la medida pedida. Mientras la medida cambia (un
+ * deslizador que se arrastra) la pieza sigue con la que tiene, estirada; cuando
+ * la medida queda quieta, se arma la nueva en la cola (o se reusa si ya estaba).
+ * Devuelve la forma que se dibuja y la medida (mm) a la que fue armada.
+ */
+function useSlowShape(key: string | null, size: number[], build: () => THREE.BufferGeometry, now: boolean): Held | null {
+  const [held, setHeld] = useState<Held | null>(() => (key && (now || slowShapes.has(key)) ? acquireShape(key, size, build) : null));
+  // lo último pedido, para que la cola arme siempre lo vigente
+  const want = useRef({ key, size, build });
+  want.current = { key, size, build };
+  const heldRef = useRef(held);
+  heldRef.current = held;
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    // (en desarrollo React monta dos veces: la segunda vuelve a tomar la forma que soltó la primera)
+    if (!heldRef.current && held && slowShapes.has(held.key)) heldRef.current = acquireShape(held.key, held.size, build);
+    return () => {
+      alive.current = false;
+      if (heldRef.current) releaseShape(heldRef.current.key);
+      heldRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (key === (held?.key ?? null)) return;
+    const swap = () => {
+      if (!alive.current) return;
+      const w = want.current;
+      const next = w.key ? acquireShape(w.key, w.size, w.build) : null;
+      const prev = heldRef.current;
+      heldRef.current = next;
+      if (prev) releaseShape(prev.key);
+      setHeld(next);
+    };
+    // sin forma (recién montada) o ya armada: enseguida
+    if (!key || slowShapes.has(key)) {
+      swap();
+      return;
+    }
+    if (!held) {
+      scheduleBuild(() => {
+        if (alive.current && want.current.key === key) swap();
+      });
+      return;
+    }
+    const id = setTimeout(
+      () =>
+        scheduleBuild(() => {
+          if (alive.current && want.current.key === key) swap();
+        }),
+      SETTLE_MS,
+    );
+    return () => clearTimeout(id);
+  }, [key, held]);
+  return held;
 }
 
 /** prisma de base trapecial con origen en su esquina mínima; se rehace al animar */
@@ -1191,7 +1275,14 @@ function weltLoops(size: number[], radius: number, welt: number): THREE.BufferGe
  * las metidas en una ranura. Van en dos mallas con un material cada una: el
  * trazador de rayos no respeta los grupos de materiales dentro de una malla.
  */
-function splitHidden(g: THREE.BufferGeometry, hidden: number): { visible: THREE.BufferGeometry; shaded: THREE.BufferGeometry } | null {
+type Split = { visible: THREE.BufferGeometry; shaded: THREE.BufferGeometry };
+function splitHidden(g: THREE.BufferGeometry | null, hidden: number, prev: Split | null): Split | null {
+  const drop = () => {
+    prev?.visible.dispose();
+    prev?.shaded.dispose();
+    return null;
+  };
+  if (!g || !hidden) return drop();
   const nor = g.getAttribute("normal") as THREE.BufferAttribute;
   const tris = g.getAttribute("position").count / 3;
   const shade: boolean[] = [];
@@ -1207,22 +1298,88 @@ function splitHidden(g: THREE.BufferGeometry, hidden: number): { visible: THREE.
     shade.push(Boolean(hidden & (1 << (axis * 2 + (n[axis] > 0 ? 1 : 0)))));
   }
   const count = shade.filter(Boolean).length;
-  if (count === 0) return null;
-  const pick = (want: boolean) => {
-    const out = new THREE.BufferGeometry();
+  if (count === 0) return drop();
+  const names = Object.keys(g.attributes);
+  // lo de antes sirve si tiene los mismos atributos y la misma cantidad de triángulos de cada lado
+  const fits = (out: THREE.BufferGeometry, n: number) => names.every((name) => out.getAttribute(name)?.count === n * 3 && out.getAttribute(name).itemSize === g.getAttribute(name).itemSize);
+  const reuse = prev && fits(prev.shaded, count) && fits(prev.visible, tris - count) ? prev : null;
+  if (!reuse) drop();
+  const pick = (want: boolean, into: THREE.BufferGeometry | null) => {
+    const out = into ?? new THREE.BufferGeometry();
     const n = want ? count : tris - count;
-    for (const name of Object.keys(g.attributes)) {
+    for (const name of names) {
       const attr = g.getAttribute(name) as THREE.BufferAttribute;
       const size = attr.itemSize;
       const src = attr.array as Float32Array;
-      const dst = new Float32Array(n * 3 * size);
+      const old = into?.getAttribute(name) as THREE.BufferAttribute | undefined;
+      const dst = old ? (old.array as Float32Array) : new Float32Array(n * 3 * size);
       let i = 0;
       for (let t = 0; t < tris; t++) if (shade[t] === want) dst.set(src.subarray(t * 3 * size, (t + 1) * 3 * size), i++ * 3 * size);
-      out.setAttribute(name, new THREE.BufferAttribute(dst, size));
+      if (old) old.needsUpdate = true;
+      else out.setAttribute(name, new THREE.BufferAttribute(dst, size));
+    }
+    if (into) {
+      out.boundingBox = null;
+      out.boundingSphere = null;
+      touch(out);
     }
     return out;
   };
-  return { visible: pick(false), shaded: pick(true) };
+  return { visible: pick(false, reuse?.visible ?? null), shaded: pick(true, reuse?.shaded ?? null) };
+}
+
+/**
+ * Las formas propias de una pieza que no son una caja redondeada lisa: la ropa,
+ * los arcos y barridos de un sillón, las tapas con contorno, las placas con
+ * esquinas redondeadas y los almohadones deformados (capitoné, arrugas, vivo).
+ */
+function buildShape(part: Part, edged: boolean): THREE.BufferGeometry {
+  if (part.geometry === "garment" && part.garment) return buildGarment(part.garment, part.size);
+  if (part.geometry === "arc" && part.arc) return arcGeometry(part);
+  if (part.geometry === "sweep" && part.sweep) return sweepGeometry(part);
+  if (part.geometry === "bend" && part.bend) return bendGeometry(part);
+  if (part.plan) {
+    const g = planGeometry(part);
+    meterUvs(g, part.size.map((v) => v * MM), part.id);
+    return g;
+  }
+  if (part.corners) {
+    const g = cornersGeometry(part);
+    const front = part.front || part.kind === "door" || part.kind === "drawer-front";
+    meterUvs(g, part.size.map((v) => v * MM), part.id, front ? part.position.map((v, i) => (v + part.size[i] / 2) * MM) : undefined);
+    return g;
+  }
+  const [sx, sy, sz] = part.size.map((v) => Math.max(v, 1) * MM);
+  const radius = part.geometry === "cushion" ? Math.min(part.radius ?? 60, Math.min(...part.size) / 2 - 0.5) : Math.min(2.2, Math.min(...part.size) * 0.22);
+  // lo que se deforma necesita una malla pareja; lo demás, la caja redondeada liviana
+  const cell = part.tuft ? 0.018 : part.drape ? 0.025 : part.puff ? 0.03 : 0.04;
+  const g: THREE.BufferGeometry =
+    part.tuft || part.wrinkle || part.puff || part.pinch ? gridRoundedBox([sx, sy, sz], radius * MM, cell) : new RoundedBoxGeometry(sx, sy, sz, part.geometry === "cushion" ? 7 : 2, radius * MM);
+  // en una placa el redondeo mide menos de un píxel: con normales suaves, el
+  // suavizado de bordes las lee fuera del triángulo y el canto brilla a
+  // puntitos. Con facetas planas (sin índice, cada triángulo con su normal)
+  // el brillo del canto sale parejo, una línea fina como en la madera real
+  if (edged) g.computeVertexNormals();
+  if (part.puff) puffGeometry(g, [sx, sy, sz], part.puff);
+  if (part.pinch) pinchGeometry(g, [sx, sy, sz], part.pinch);
+  if (part.tuft) tuftGeometry(g, [sx, sy, sz], part.tuft);
+  if (part.wrinkle) {
+    if (part.drape) drapeGeometry(g, [sx, sy, sz], part.drape);
+    let h = 0;
+    for (const ch of part.id) h = (h * 31 + ch.charCodeAt(0)) % 997;
+    wrinkleGeometry(g, part.wrinkle, h / 997);
+  }
+  // los frentes (puertas, cajones) comparten la veta con sus vecinos
+  const front = part.front || part.kind === "door" || part.kind === "drawer-front";
+  const flat = g.index ? g.toNonIndexed() : g;
+  if (flat !== g) g.dispose();
+  meterUvs(flat, [sx, sy, sz], part.id, front ? part.position.map((v, i) => (v + part.size[i] / 2) * MM) : undefined);
+  if (part.welt) {
+    const merged = mergeGeometries([flat, ...weltGeometry([sx, sy, sz], radius * MM, part.welt * MM)]);
+    flat.dispose();
+    return merged;
+  }
+  return flat;
 }
 
 export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onSelect, onLeaf, hidden = 0 }: NodeProps) {
@@ -1256,64 +1413,45 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
   // Las placas también: un canto vivo perfecto no existe, y el redondeo de 2 mm
   // es lo que agarra el brillo a lo largo del borde, como en un mueble de verdad
   const edged = part.geometry === "box" && part.kind !== "led" && part.kind !== "glow" && Math.min(...part.size) >= 2;
-  const cushion = useMemo(() => {
-    // la ropa y los accesorios del placard: una forma por tipo y medida, compartida
-    if (part.geometry === "garment" && part.garment) return garmentGeometry(part.garment, part.size);
-    if (part.geometry === "arc" && part.arc) return arcGeometry(part);
-    if (part.geometry === "sweep" && part.sweep) return sweepGeometry(part);
-    if (part.geometry === "bend" && part.bend) return bendGeometry(part);
-    if (part.plan) {
-      const g = planGeometry(part);
-      meterUvs(g, part.size.map((v) => v * MM), part.id);
-      return g;
+  // los frentes (puertas, cajones) comparten la veta con sus vecinos
+  const front = !!(part.front || part.kind === "door" || part.kind === "drawer-front");
+  const deformed = !!(part.tuft || part.wrinkle || part.puff || part.pinch || part.welt);
+  const roundish = (part.geometry === "cushion" || edged) && !part.plan && !part.corners;
+  // la caja redondeada lisa (casi todas las placas): se escribe sobre la misma geometría
+  const fast = roundish && !deformed;
+  const slow = !fast && ((part.geometry === "garment" && !!part.garment) || (part.geometry === "arc" && !!part.arc) || (part.geometry === "sweep" && !!part.sweep) || (part.geometry === "bend" && !!part.bend) || !!part.plan || !!part.corners || roundish);
+  const fastRef = useRef<THREE.BufferGeometry | null>(null);
+  const fastKey = fast ? `${part.size.join(",")}|${part.geometry}|${part.radius ?? ""}|${front ? part.position.join(",") : ""}|${part.id}` : "";
+  const fastGeo = useMemo(() => {
+    if (!fast) {
+      fastRef.current?.dispose();
+      fastRef.current = null;
+      return null;
     }
-    if (part.corners) {
-      const g = cornersGeometry(part);
-      const front = part.front || part.kind === "door" || part.kind === "drawer-front";
-      meterUvs(g, part.size.map((v) => v * MM), part.id, front ? part.position.map((v, i) => (v + part.size[i] / 2) * MM) : undefined);
-      return g;
-    }
-    if (part.geometry !== "cushion" && !edged) return null;
-    const [sx, sy, sz] = part.size.map((v) => Math.max(v, 1) * MM);
+    const size = part.size.map((v) => Math.max(v, 1) * MM);
     const radius = part.geometry === "cushion" ? Math.min(part.radius ?? 60, Math.min(...part.size) / 2 - 0.5) : Math.min(2.2, Math.min(...part.size) * 0.22);
-    // lo que se deforma necesita una malla pareja; lo demás, la caja redondeada liviana
-    const cell = part.tuft ? 0.018 : part.drape ? 0.025 : part.puff ? 0.03 : 0.04;
-    const g: THREE.BufferGeometry =
-      part.tuft || part.wrinkle || part.puff || part.pinch ? gridRoundedBox([sx, sy, sz], radius * MM, cell) : new RoundedBoxGeometry(sx, sy, sz, part.geometry === "cushion" ? 7 : 2, radius * MM);
     // en una placa el redondeo mide menos de un píxel: con normales suaves, el
     // suavizado de bordes las lee fuera del triángulo y el canto brilla a
-    // puntitos. Con facetas planas (sin índice, cada triángulo con su normal)
-    // el brillo del canto sale parejo, una línea fina como en la madera real
-    if (edged) g.computeVertexNormals();
-    if (part.puff) puffGeometry(g, [sx, sy, sz], part.puff);
-    if (part.pinch) pinchGeometry(g, [sx, sy, sz], part.pinch);
-    if (part.tuft) tuftGeometry(g, [sx, sy, sz], part.tuft);
-    if (part.wrinkle) {
-      if (part.drape) drapeGeometry(g, [sx, sy, sz], part.drape);
-      let h = 0;
-      for (const ch of part.id) h = (h * 31 + ch.charCodeAt(0)) % 997;
-      wrinkleGeometry(g, part.wrinkle, h / 997);
-    }
-    // los frentes (puertas, cajones) comparten la veta con sus vecinos
-    const front = part.front || part.kind === "door" || part.kind === "drawer-front";
-    const flat = g.index ? g.toNonIndexed() : g;
-    if (flat !== g) g.dispose();
-    meterUvs(flat, [sx, sy, sz], part.id, front ? part.position.map((v, i) => (v + part.size[i] / 2) * MM) : undefined);
-    if (part.welt) {
-      const merged = mergeGeometries([flat, ...weltGeometry([sx, sy, sz], radius * MM, part.welt * MM)]);
-      flat.dispose();
-      return merged;
-    }
-    return flat;
+    // puntitos. Con facetas planas (cada triángulo con su normal) el brillo del
+    // canto sale parejo, una línea fina como en la madera real
+    fastRef.current = roundedBox(fastRef.current, size, radius * MM, part.geometry === "cushion" ? 7 : 2, edged, part.id, front ? part.position.map((v, i) => (v + part.size[i] / 2) * MM) : undefined);
+    return fastRef.current;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [part.geometry, edged, part.size[0], part.size[1], part.size[2], part.radius, part.arc && JSON.stringify(part.arc), part.sweep && JSON.stringify(part.sweep), part.bend && JSON.stringify(part.bend), part.corners && part.corners.join(","), part.plan && JSON.stringify(part.plan), part.tuft && JSON.stringify(part.tuft), part.wrinkle, part.puff, part.pinch, part.welt, part.drape && JSON.stringify(part.drape), part.garment && JSON.stringify(part.garment), (part.front || part.kind === "door" || part.kind === "drawer-front") && part.position.join(",")]);
-  // las formas compartidas (la ropa) no se liberan: las usan otras piezas
-  useEffect(
-    () => () => {
-      if (!cushion?.userData.shared) cushion?.dispose();
-    },
-    [cushion],
-  );
+  }, [fastKey]);
+  useEffect(() => () => fastRef.current?.dispose(), []);
+  // lo demás se arma a la medida cuando la medida se queda quieta (ver useSlowShape)
+  const slowKey = slow
+    ? part.geometry === "garment" && part.garment
+      ? `garment|${garmentKey(part.garment, part.size)}`
+      : JSON.stringify([part.id, part.geometry, edged, part.size, part.radius, part.arc, part.sweep, part.bend, part.corners, part.plan, part.tuft, part.wrinkle, part.puff, part.pinch, part.welt, part.drape, front || part.arc || part.sweep ? part.position : null])
+    : null;
+  // al cargar la escena se arma todo junto; después, de a poco
+  const booting = typeof performance !== "undefined" && performance.now() < Math.max(anim.settledUntil, anim.bornAt + 1500);
+  const held = useSlowShape(slowKey, part.size, () => buildShape(part, edged), booting);
+  const cushion = fastGeo ?? held?.geometry ?? null;
+  // la medida a la que está armada la forma: mientras se arma la nueva, la vieja se estira
+  const shapeSize = fastGeo ? part.size : (held?.size ?? part.size);
+  const shapeMissing = slow && !held;
 
   const geometry = useMemo(() => {
     const g = geometries();
@@ -1331,9 +1469,12 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
   const strip = part.kind === "led" ? stripShape(stripOrientation(part)) : null;
   // la luz que tira sobre el hueco: las caras de su caja, en una sola malla
   const washKey = part.wash ? `${part.size.join(",")}|${JSON.stringify(part.wash)}` : "";
+  const washRef = useRef<THREE.BufferGeometry | null>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const wash = useMemo(() => washGeometry(part), [washKey]);
-  useEffect(() => () => wash?.dispose(), [wash]);
+  const wash = useMemo(() => (washRef.current = updateWashGeometry(washRef.current, part)), [washKey]);
+  useEffect(() => () => washRef.current?.dispose(), []);
+  // el trapecio se rehace solo cuando cambia: con las tandas, rehacerlo es volver a copiarlo
+  const trapLast = useRef([NaN, NaN, NaN, NaN]);
 
   useFrame((state, dt) => {
     const d = clampDt(dt);
@@ -1409,7 +1550,15 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
     }
     if (m) {
       if (trap && trapGeo) {
-        updateTrapezoid(trapGeo, sx, tl, tr, sz);
+        const tl0 = trapLast.current;
+        if (tl0[0] !== sx || tl0[1] !== tl || tl0[2] !== tr || tl0[3] !== sz) {
+          tl0[0] = sx;
+          tl0[1] = tl;
+          tl0[2] = tr;
+          tl0[3] = sz;
+          updateTrapezoid(trapGeo, sx, tl, tr, sz);
+          touch(trapGeo);
+        }
         // el trapecio tiene su origen en la esquina mínima
         const ox = door ? (door === "right" ? -sx : 0) : -sx / 2;
         const oy = door ? 0 : -sy / 2;
@@ -1428,7 +1577,7 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
         if (door === "lid") m.position.set(0, (-sy / 2) * MM, (sz / 2) * MM);
         else if (door) m.position.set(((door === "right" ? -sx : sx) / 2) * MM, (sy / 2) * MM, (-sz / 2) * MM);
         // el almohadón ya tiene su medida: solo acompaña la animación
-        if (cushion) m.scale.set((sx / Math.max(part.size[0], 1)) * a, (sy / Math.max(part.size[1], 1)) * a, (sz / Math.max(part.size[2], 1)) * a);
+        if (cushion) m.scale.set((sx / Math.max(shapeSize[0], 1)) * a, (sy / Math.max(shapeSize[1], 1)) * a, (sz / Math.max(shapeSize[2], 1)) * a);
         else m.scale.set(Math.max(sx, 0.01) * MM * a, Math.max(sy, 0.01) * MM * a, Math.max(sz, 0.01) * MM * a);
       }
     }
@@ -1460,15 +1609,23 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
   // el mapa de sombras no las resuelve y salpica la puerta de rayas
   const castShadow = !["glow", "glass", "groove", "mirror", "led"].includes(part.kind);
   // las caras en sombra van en una malla hija, con la variante oscura del material
-  const split = useMemo(() => (cushion && edged && hidden ? splitHidden(cushion, hidden) : null), [cushion, edged, hidden]);
+  // (se escriben sobre las mismas geometrías mientras alcancen: cambiar una medida no crea otras)
+  const splitRef = useRef<Split | null>(null);
+  const cushionRev = (cushion?.userData.rev as number | undefined) ?? 0;
+  const split = useMemo(
+    () => (splitRef.current = splitHidden(cushion && edged && hidden ? cushion : null, hidden, splitRef.current)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cushion, cushionRev, edged, hidden],
+  );
   useEffect(
     () => () => {
-      split?.visible.dispose();
-      split?.shaded.dispose();
+      splitRef.current?.visible.dispose();
+      splitRef.current?.shaded.dispose();
     },
-    [split],
+    [],
   );
-  const shadedMaterial = useMemo(() => (material && split ? shadedOf(material) : null), [material, split]);
+  const hasSplit = !!split;
+  const shadedMaterial = useMemo(() => (material && hasSplit ? shadedOf(material) : null), [material, hasSplit]);
   const shadedMesh = useRef<THREE.Mesh>(null);
   // la caja de un cajón cerrado solo se ve por la ranura entre frentes, donde es
   // sombra: va oscura hasta que el cajón sale
@@ -1487,7 +1644,7 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
   return (
     <group ref={outer} onClick={leafClick}>
       <group ref={rot}>
-        {material && (
+        {material && !shapeMissing && (
           <mesh
             ref={mesh}
             geometry={trap && trapGeo ? trapGeo : (split?.visible ?? cushion ?? wash ?? strip?.channel ?? geometry)}

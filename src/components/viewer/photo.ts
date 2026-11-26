@@ -150,7 +150,10 @@ export function meterUvs(geometry: THREE.BufferGeometry, size: number[], key: st
   // y además puede salir de la placa dada vuelta: dos estantes iguales no muestran el mismo dibujo
   const mx = !origin && hash(`${key}:mx`) < 0.5 ? -1 : 1;
   const my = !origin && hash(`${key}:my`) < 0.5 ? -1 : 1;
-  const uv = new Float32Array(pos.count * 2);
+  // se escribe sobre la que ya tiene si es de la misma medida: cambiar una medida no crea otra
+  const prev = geometry.getAttribute("uv") as THREE.BufferAttribute | undefined;
+  const reuse = !!prev && prev.count === pos.count && prev.itemSize === 2 && prev.array instanceof Float32Array;
+  const uv = reuse ? (prev!.array as Float32Array) : new Float32Array(pos.count * 2);
   // la cara se elige por triángulo, no por vértice: en un canto redondeado un
   // triángulo con vértices proyectados en caras distintas estira la foto
   // entera en un hilo y el canto se ve con una costura clara punteada
@@ -173,7 +176,8 @@ export function meterUvs(geometry: THREE.BufferGeometry, size: number[], key: st
       uv[i * 2 + 1] = my * p[along] + oy;
     }
   }
-  geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  if (reuse) prev!.needsUpdate = true;
+  else geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
 }
 
 /**

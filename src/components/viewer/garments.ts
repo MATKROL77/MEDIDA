@@ -880,17 +880,31 @@ function build(shape: GarmentShape, variant: number, size: number[], colors?: st
 
 const cache = new Map<string, THREE.BufferGeometry>();
 
+type GarmentSpec = { shape: GarmentShape; variant: number; colors?: string[] };
+
+/** a qué medida se arma una prenda: al milímetro */
+const dimsOf = (size: number[]) => size.map((v) => Math.max(1, Math.round(v)));
+
+/** la clave de una prenda: dos piezas con la misma clave dibujan exactamente la misma forma */
+export function garmentKey(garment: GarmentSpec, size: number[]): string {
+  return `${garment.shape}:${garment.variant}:${dimsOf(size).join("x")}:${garment.colors?.join(",") ?? ""}`;
+}
+
+/** arma la prenda de cero, sin guardarla (el visor lleva su propia cuenta de qué forma usa quién) */
+export function buildGarment(garment: GarmentSpec, size: number[]): THREE.BufferGeometry {
+  return build(garment.shape, garment.variant, dimsOf(size), garment.colors);
+}
+
 /**
  * La geometría de una prenda o un accesorio, a la medida de su caja (mm) y
  * centrada en ella. Se comparte entre todas las piezas iguales: no hay que
  * liberarla al desmontar una (`userData.shared`).
  */
-export function garmentGeometry(garment: { shape: GarmentShape; variant: number; colors?: string[] }, size: number[]): THREE.BufferGeometry {
-  const dims = size.map((v) => Math.max(1, Math.round(v)));
-  const key = `${garment.shape}:${garment.variant}:${dims.join("x")}:${garment.colors?.join(",") ?? ""}`;
+export function garmentGeometry(garment: GarmentSpec, size: number[]): THREE.BufferGeometry {
+  const key = garmentKey(garment, size);
   let g = cache.get(key);
   if (!g) {
-    g = build(garment.shape, garment.variant, dims, garment.colors);
+    g = buildGarment(garment, size);
     g.userData.shared = true;
     cache.set(key, g);
   }
