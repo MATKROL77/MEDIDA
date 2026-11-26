@@ -407,7 +407,7 @@ function Centered({ assembly, children }: { assembly: Assembly; children: React.
  * Si la persona agarra la cámara, el vuelo se corta y manda ella.
  */
 /** el último encuadre calculado: a qué distancia quedó la cámara y cuánto mide de alto el mueble (m) */
-type FitInfo = { dist: number; height: number };
+type FitInfo = { dist: number; height: number; near: number };
 
 function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo }: { assembly: Assembly; view: ViewerProps["view"]; intro: boolean; sway: boolean; framing: number; minRadius: number; fitInfo: { current: FitInfo } }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -436,7 +436,8 @@ function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo }:
     const across = Math.max(Math.abs(dir.x), Math.abs(dir.z)) > 0 ? (Math.abs(dir.x) * dims[2] + Math.abs(dir.z) * dims[0]) / Math.hypot(dir.x, dir.z) : dims[0];
     const wide = ((0.5 * Math.max(across, dims[0] * 0.85) * MM) / Math.tan(hfov / 2)) * 1.12 + 0.5 * Math.min(dims[0], dims[2]) * MM;
     dist = Math.max(dist, wide);
-    fitInfo.current = { dist, height: dims[1] * MM };
+    // lo más cerca de la cámara (el canto de adelante) se ve más alto que el centro
+    fitInfo.current = { dist, height: dims[1] * MM, near: 0.5 * Math.max(dims[0], dims[2]) * MM };
     const target = new THREE.Vector3(0, dims[1] * 0.46 * MM, 0);
     return { pos: target.clone().addScaledVector(dir.clone().normalize(), dist), target };
   };
@@ -901,8 +902,12 @@ function ShadowGate() {
   return null;
 }
 
-/** del alto que se ve, lo que puede ocupar el mueble: el resto es para el logo arriba y la barra abajo */
-const TALL_SHARE = 0.72;
+/**
+ * Del alto que se ve, lo que puede ocupar el mueble con el visor achicado: el
+ * resto es para el logo arriba y la barra abajo. Un mueble que agrandado ya
+ * ocupa más (hasta el tope) conserva esa proporción, así el visor no salta.
+ */
+const TALL_SHARE = [0.62, 0.66] as const;
 
 /**
  * El acercamiento en vivo del visor del teléfono (ver `useScrollShrink`).
@@ -916,10 +921,12 @@ function ViewZoom({ zoom, visible, fitInfo }: { zoom?: { current: number }; visi
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   useFrame(() => {
     let z = zoom?.current ?? 1;
-    const { dist, height } = fitInfo.current;
-    if (visible && dist > 0 && height > 0) {
-      const share = height / (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-      z = Math.min(z, (visible.current * TALL_SHARE) / share);
+    const { dist, height, near } = fitInfo.current;
+    if (visible && dist > near && height > 0) {
+      // cuánto del alto del lienzo ocupa el mueble sin acercar
+      const share = height / (2 * (dist - near) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+      const limit = Math.min(TALL_SHARE[1], Math.max(TALL_SHARE[0], share));
+      z = Math.min(z, (visible.current * limit) / share);
     }
     if (Math.abs(camera.zoom - z) < 1e-4) return;
     camera.zoom = z;
@@ -1000,7 +1007,7 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
   const span = Math.max(max[0] - min[0], max[2] - min[2], max[1]);
   const anim = useSceneAnim();
   const gate = useTextureGate(anim, props.intro !== false);
-  const fitInfo = useRef<FitInfo>({ dist: 0, height: 0 });
+  const fitInfo = useRef<FitInfo>({ dist: 0, height: 0, near: 0 });
 
   return (
     <>

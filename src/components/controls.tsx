@@ -141,6 +141,10 @@ export function Dimension({ label, value, min, max, onChange, disabled, unit = "
           <span className="w-6 text-ink-2">{unit}</span>
         </span>
       </div>
+      {/* justo debajo del campo: si lo escrito se pasó del rango, por qué quedó otro número */}
+      <p role="status" aria-live="polite" className={`-mt-1 text-right text-xs font-medium text-accent-strong ${note ? "fade-in" : "sr-only"}`}>
+        {note ?? ""}
+      </p>
       <input
         type="range"
         aria-label={`${label} en centímetros`}
@@ -154,9 +158,6 @@ export function Dimension({ label, value, min, max, onChange, disabled, unit = "
         className="range"
         style={{ "--pct": `${pct}%` } as React.CSSProperties}
       />
-      <p role="status" aria-live="polite" className={`text-right text-xs font-medium text-accent-strong ${note ? "fade-in" : "sr-only"}`}>
-        {note ?? ""}
-      </p>
     </div>
   );
 }
