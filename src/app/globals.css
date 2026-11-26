@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * MEDIDA: beige liso y azul marino liso.
+ * Umbral_exp: beige liso y azul marino liso.
  *
  * El fondo es un beige cálido, parejo. El texto, los botones y lo elegido son
  * azul marino. Las superficies son blancas translúcidas: dejan ver el beige.
@@ -32,8 +32,9 @@
   --color-whatsapp: #14213d;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  /* títulos con serif de imprenta: la del sistema, sin bajar ninguna fuente */
-  --font-display: "Times New Roman", Times, "Liberation Serif", "Noto Serif", Georgia, serif;
+  /* títulos en Inter, la misma de la marca (y de semirremolques): local, se ve
+     igual en cualquier equipo. La jerarquía la dan el peso y el tamaño. */
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 1.1rem;
   --radius-tile: 1.5rem;
@@ -84,26 +85,26 @@ body {
   /* títulos: apretados y grandes, como una pieza gráfica */
   .display-xl {
     font-family: var(--font-display);
-    font-weight: 400;
+    font-weight: 800;
     font-size: clamp(1.8rem, 7.4vw, 5.4rem);
-    line-height: 0.98;
-    letter-spacing: 0.01em;
+    line-height: 1.02;
+    letter-spacing: -0.025em;
     text-transform: uppercase;
   }
   .display-lg {
     font-family: var(--font-display);
-    font-weight: 400;
-    font-size: clamp(2.15rem, 5vw, 3.8rem);
-    line-height: 1.04;
-    letter-spacing: -0.02em;
+    font-weight: 750;
+    font-size: clamp(2rem, 4.6vw, 3.5rem);
+    line-height: 1.06;
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
   .display-md {
     font-family: var(--font-display);
-    font-weight: 400;
-    font-size: clamp(1.6rem, 2.7vw, 2.1rem);
-    line-height: 1.12;
-    letter-spacing: -0.012em;
+    font-weight: 700;
+    font-size: clamp(1.45rem, 2.4vw, 1.9rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
     text-wrap: balance;
   }
   .lead {
@@ -218,6 +219,15 @@ body {
   }
   .btn-outline-light:hover {
     border-color: rgb(255 255 255 / 0.6);
+  }
+  /* el principal sobre el azul: crema con texto azul, para que no se pierda en la tarjeta */
+  .btn-on-dark {
+    background: var(--color-on-dark);
+    color: var(--color-ink);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  }
+  .btn-on-dark:hover {
+    background: #fff;
   }
 
   /* enlace de texto con flecha: la flecha se adelanta al pasar por encima */
@@ -627,9 +637,9 @@ body {
   .prose h2 {
     margin-top: 2.5rem;
     font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 600;
-    letter-spacing: -0.015em;
+    font-size: 1.3rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
   .prose h3 {
     margin-top: 1.5rem;

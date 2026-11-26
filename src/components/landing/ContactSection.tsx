@@ -21,7 +21,7 @@ export function ContactSection({ placement = "contacto" }: { placement?: string 
           <p className="text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-white/60">Contacto</p>
           <h2 className="display-lg mt-4">Pedí una demostración con tus productos.</h2>
           <p className="mt-5 max-w-lg text-lg leading-relaxed text-white/70">
-            Contame qué fabricás y armo una versión de MEDIDA con tus productos para que la veas funcionando. Sin formularios y sin registrarte: me escribís y lo
+            Contame qué fabricás y armo una versión con tus productos para que la veas funcionando. Sin formularios y sin registrarte: me escribís y lo
             hablamos.
           </p>
         </div>
@@ -51,7 +51,8 @@ export function ContactSection({ placement = "contacto" }: { placement?: string 
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <ContactLink channel="whatsapp" interest={interest} placement={placement} className="btn btn-whatsapp">
+            {/* el principal: crema sobre el azul; el de email queda con borde */}
+            <ContactLink channel="whatsapp" interest={interest} placement={placement} className="btn btn-on-dark">
               <IconWhatsapp />
               Escribime por WhatsApp
             </ContactLink>
