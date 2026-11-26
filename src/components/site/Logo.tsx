@@ -1,16 +1,24 @@
 import { site } from "@/lib/site";
 
 /**
- * La marca: una cota (la línea con dos topes que señala una medida en un
- * plano) y el nombre. Es propia de MEDIDA.
+ * La marca Umbral_exp, igual que en el configurador de semirremolques: tres
+ * barras inclinadas, el nombre en Inter 800 y la firma en gris. En pantallas
+ * chicas (o con `compact`) va sin la firma, para no empujar el menú.
  */
-export function Logo({ className = "" }: { className?: string }) {
+export function Logo({ className = "", compact = false }: { className?: string; compact?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      <svg viewBox="0 0 26 14" width="26" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
-        <path d="M1.5 1.5v11M24.5 1.5v11M1.5 7h23" />
+    <span className={`inline-flex items-center gap-2.5 text-navy ${className}`}>
+      <svg viewBox="0 0 64 40" width="30" height="19" aria-hidden>
+        <g fill="currentColor">
+          <path d="M14 2h9L11 38H2z" />
+          <path d="M33 2h9L30 38h-9z" />
+          <path d="M52 2h9L49 38h-9z" opacity=".55" />
+        </g>
       </svg>
-      <span className="font-display text-[1.12rem] tracking-[0.2em]">{site.name}</span>
+      <span className="flex items-baseline gap-2.5">
+        <span className="font-sans text-base font-extrabold tracking-[-0.01em]">{site.name}</span>
+        {!compact && <span className="font-sans text-[13px] font-normal text-[#6e6a62] max-sm:hidden">By {site.maker}</span>}
+      </span>
     </span>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Identidad de MEDIDA y contacto comercial.
+ * Identidad de la marca (Umbral_exp) y contacto comercial.
  *
  * Es el único lugar donde viven el número de WhatsApp y el email de quien
  * vende MEDIDA. Todo botón de contacto sale de acá. Los valores de `contact`
@@ -8,14 +8,15 @@
  */
 
 export const site = {
-  name: "MEDIDA",
+  name: "Umbral_exp",
   tagline: "Configuradores 3D para productos a medida",
   description:
     "Convertí tus productos personalizados en experiencias interactivas de compra: tus clientes configuran medidas, materiales y módulos en 3D y te llega la consulta completa.",
   /** dirección pública, para enlaces canónicos y para compartir en redes */
   // el servidor también lee este archivo, y en Cloudflare no existe `process`
   url: ((typeof process !== "undefined" && process.env.NEXT_PUBLIC_SITE_URL) || "https://medida.matiascolimodio.workers.dev").replace(/\/+$/, ""),
-  maker: "Matías Colimodio",
+  // como en la marca de semirremolques: sin tilde, para que las dos webs digan lo mismo
+  maker: "Matias Colimodio",
   makerCity: "Pilar, Buenos Aires",
   locale: "es-AR",
 } as const;
