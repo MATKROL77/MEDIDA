@@ -8,7 +8,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
-import { compileMaterials, CompileGate, detectQuality, fitToBounds, installSoftShadows, parseLevel, QUALITY, QualityContext, RegressProbe, runWhenIdle, Sleeper, stepLevel, targetDpr, uploadTextures, Warmup, type DetectedQuality, type QualityLevel, type QualitySettings, type QualityState, type WarmupReport } from "@umbral/render-kit";
+import { compileMaterials, CompileGate, detectQuality, fitToBounds, installSoftShadows, parseLevel, QUALITY, QualityContext, RegressProbe, RegressWhileDragging, runWhenIdle, Sleeper, stepLevel, targetDpr, uploadTextures, Warmup, type DetectedQuality, type QualityLevel, type QualitySettings, type QualityState, type WarmupReport } from "@umbral/render-kit";
 import { preloadPlan } from "@umbral/render-kit-interiors";
 
 import { aspectReach } from "@/lib/framing";
@@ -1091,10 +1091,10 @@ function SceneContents(props: ContentsProps) {
       {/* el trazado de rayos, las capturas y la calidad fija necesitan cuadros sin parar */}
       <Sleeper keepAwake={props.photoOn || props.awake || !!props.countFrames || !!props.sway} still={props.still} onStill={props.onStill} activeAt={() => anim.activeAt} />
       {gate.open && <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} fitInfo={fitInfo} onFit={onFit} />}
+      {/* en los niveles que lo piden, la resolución baja un poco mientras la persona gira (ver `targetDpr`) */}
+      <RegressWhileDragging enabled={settings.regress} />
       <OrbitControls
         makeDefault
-        // en los niveles que lo piden, la resolución baja un poco mientras se gira (ver `targetDpr`)
-        regress={settings.regress}
         enabled={props.orbit !== "none"}
         enableZoom={!props.orbit || props.orbit === "full"}
         enablePan={!props.orbit || props.orbit === "full"}

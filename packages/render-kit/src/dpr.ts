@@ -55,3 +55,43 @@ export function RegressProbe({ onChange }: { onChange: (factor: number) => void 
   useEffect(() => onChange(current), [current, onChange]);
   return null;
 }
+
+type DragControls = { addEventListener: (t: string, f: () => void) => void; removeEventListener: (t: string, f: () => void) => void };
+
+/**
+ * Baja un poco la resolución mientras la persona gira la cámara
+ * (`performance.regress()` de react-three-fiber; vuelve sola al soltar).
+ *
+ * Por qué no la opción `regress` de los controles de drei: esa se dispara con
+ * cualquier cambio de la cámara, también con los vuelos automáticos (el
+ * encuadre al cambiar una medida). Cada vez la resolución bajaba y volvía, y
+ * cada cambio de resolución rehace todos los búferes del post-procesado: dos
+ * cuadros caros justo cuando la persona cambia algo. Acá solo cuenta el
+ * arrastre (entre `start` y `end` de los controles).
+ */
+export function RegressWhileDragging({ enabled }: { enabled: boolean }) {
+  const controls = useThree((s) => s.controls) as unknown as DragControls | null;
+  const regress = useThree((s) => s.performance.regress);
+  useEffect(() => {
+    if (!enabled || !controls) return;
+    let held = false;
+    const start = () => {
+      held = true;
+    };
+    const end = () => {
+      held = false;
+    };
+    const change = () => {
+      if (held) regress();
+    };
+    controls.addEventListener("start", start);
+    controls.addEventListener("end", end);
+    controls.addEventListener("change", change);
+    return () => {
+      controls.removeEventListener("start", start);
+      controls.removeEventListener("end", end);
+      controls.removeEventListener("change", change);
+    };
+  }, [enabled, controls, regress]);
+  return null;
+}
