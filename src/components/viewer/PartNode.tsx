@@ -96,6 +96,25 @@ function roundedTemplate(steps: number) {
   return tpl;
 }
 
+/** las cajas redondeadas que ya nadie usa, por cantidad de vértices: la próxima pieza que aparece las reusa */
+const spareBoxes = new Map<number, THREE.BufferGeometry[]>();
+const SPARE_BOXES = 256;
+function retireBox(g: THREE.BufferGeometry | null) {
+  if (!g) return;
+  const count = g.getAttribute("position").count;
+  let list = spareBoxes.get(count);
+  if (!list) spareBoxes.set(count, (list = []));
+  if (list.length < SPARE_BOXES) list.push(g);
+  else g.dispose();
+}
+
+function reclaimBox(g: THREE.BufferGeometry | null) {
+  if (!g) return;
+  const list = spareBoxes.get(g.getAttribute("position").count);
+  const i = list ? list.indexOf(g) : -1;
+  if (i >= 0) list!.splice(i, 1);
+}
+
 /**
  * Escribe la caja redondeada a la medida pedida (m) sobre `g`, o sobre una nueva
  * si no hay o no es de la misma cantidad de segmentos. `facets`: normales planas
@@ -107,6 +126,8 @@ function roundedBox(g: THREE.BufferGeometry | null, size: number[], radius: numb
     g.dispose();
     g = null;
   }
+  // una que dejó una pieza que se fue (un módulo menos al achicar el ancho) sirve igual
+  if (!g) g = spareBoxes.get(t.count)?.pop() ?? null;
   if (!g) {
     g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(t.count * 3), 3));
@@ -1424,7 +1445,7 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
   const fastKey = fast ? `${part.size.join(",")}|${part.geometry}|${part.radius ?? ""}|${front ? part.position.join(",") : ""}|${part.id}` : "";
   const fastGeo = useMemo(() => {
     if (!fast) {
-      fastRef.current?.dispose();
+      retireBox(fastRef.current);
       fastRef.current = null;
       return null;
     }
@@ -1438,7 +1459,11 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
     return fastRef.current;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fastKey]);
-  useEffect(() => () => fastRef.current?.dispose(), []);
+  useEffect(() => {
+    // (en desarrollo React monta dos veces: la segunda recupera la que soltó la primera)
+    reclaimBox(fastRef.current);
+    return () => retireBox(fastRef.current);
+  }, []);
   // lo demás se arma a la medida cuando la medida se queda quieta (ver useSlowShape)
   const slowKey = slow
     ? part.geometry === "garment" && part.garment

@@ -17,6 +17,7 @@ import { clampDt, DRAWER, FIRM, HEAVY, type SceneAnim, SceneAnimContext, SOFT, s
 import { drawerGroupsOf, entranceOf, isCovered, leavesOf, overlaps, sweep } from "@/lib/motion";
 import { createKit, disposeKit, frontMaterials, GLASS_OPACITY, type MaterialKit } from "./materials";
 import { hiddenFaces } from "@/lib/gaps";
+import { usePartBatcher } from "./batching";
 import { MM, PartNode, Presence } from "./PartNode";
 import type { FloorType } from "./constants";
 import { Grounding } from "./Grounding";
@@ -671,6 +672,8 @@ function Wardrobe({ props, kit, hq }: { props: ViewerProps; kit: MaterialKit; hq
   }, [props.assembly]);
   // cómo entra cada pieza: se decide una vez, cuando aparece
   const entrances = useRef(new Map<string, { delay: number; from: [number, number, number] | null }>());
+  // las piezas se dibujan en tandas, una por material (ver batching.ts)
+  const parts = usePartBatcher();
   return (
     <Centered assembly={props.assembly}>
       <Room
@@ -686,31 +689,33 @@ function Wardrobe({ props, kit, hq }: { props: ViewerProps; kit: MaterialKit; hq
       <Grounding assembly={props.assembly} hq={hq} strength={props.environment.mode === "studio" ? 1 : 0.7} />
       {/* lo colgado, sobre fondo liso: la misma sombra en la pared que lo sostiene */}
       {needsWall(props.assembly) && <Grounding assembly={props.assembly} hq={hq} strength={1} plane="wall" />}
-      {props.assembly.runs.map((run) => (
-        <RunGroup key={run.index} run={run}>
-          <Presence parts={run.parts}>
-            {(p, gone) => {
-              const key = `${run.index}:${p.id}`;
-              let entrance = entrances.current.get(key);
-              if (gone) entrances.current.delete(key);
-              else if (!entrance) {
-                // al cargar, el mueble se arma pieza por pieza, en orden de taller; después,
-                // lo que se agrega (un módulo, un estante, un cajón) llega enseguida
-                const age = typeof performance === "undefined" ? 0 : (performance.now() - anim.bornAt) / 1000;
-                const e = entranceOf(p, boxes.get(run.index)!, walls);
-                const first = props.intro !== false && age < 1.2;
-                // solo el armado de entrada llega volando desde afuera. Una pieza que aparece por un
-                // cambio (una medida, un módulo, un estante) crece en su lugar enseguida: el mueble
-                // que se está editando nunca se va de la pantalla ni queda a medio armar
-                entrance = first ? { delay: 0.25 + e.order * 1.45 + run.index * 0.15, from: e.from } : { delay: 0, from: null };
-                entrances.current.set(key, entrance);
-              }
-              return <PartNode key={p.id} part={p} exiting={gone} kit={kit} delay={entrance?.delay ?? 0} from={entrance?.from} moduleAt={moduleAt.get(run.index)} onSelect={props.onSelect} onLeaf={props.onLeaf} hidden={hidden.get(run.index)?.get(p.id)} />;
-            }}
-          </Presence>
-          {props.selection && props.selection.run === run.index && <SelectionBox run={run} module={props.selection.module} />}
-        </RunGroup>
-      ))}
+      <group ref={parts}>
+        {props.assembly.runs.map((run) => (
+          <RunGroup key={run.index} run={run}>
+            <Presence parts={run.parts}>
+              {(p, gone) => {
+                const key = `${run.index}:${p.id}`;
+                let entrance = entrances.current.get(key);
+                if (gone) entrances.current.delete(key);
+                else if (!entrance) {
+                  // al cargar, el mueble se arma pieza por pieza, en orden de taller; después,
+                  // lo que se agrega (un módulo, un estante, un cajón) llega enseguida
+                  const age = typeof performance === "undefined" ? 0 : (performance.now() - anim.bornAt) / 1000;
+                  const e = entranceOf(p, boxes.get(run.index)!, walls);
+                  const first = props.intro !== false && age < 1.2;
+                  // solo el armado de entrada llega volando desde afuera. Una pieza que aparece por un
+                  // cambio (una medida, un módulo, un estante) crece en su lugar enseguida: el mueble
+                  // que se está editando nunca se va de la pantalla ni queda a medio armar
+                  entrance = first ? { delay: 0.25 + e.order * 1.45 + run.index * 0.15, from: e.from } : { delay: 0, from: null };
+                  entrances.current.set(key, entrance);
+                }
+                return <PartNode key={p.id} part={p} exiting={gone} kit={kit} delay={entrance?.delay ?? 0} from={entrance?.from} moduleAt={moduleAt.get(run.index)} onSelect={props.onSelect} onLeaf={props.onLeaf} hidden={hidden.get(run.index)?.get(p.id)} />;
+              }}
+            </Presence>
+            {props.selection && props.selection.run === run.index && <SelectionBox run={run} module={props.selection.module} />}
+          </RunGroup>
+        ))}
+      </group>
     </Centered>
   );
 }

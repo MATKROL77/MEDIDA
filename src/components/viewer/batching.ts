@@ -15,6 +15,8 @@
  * copia los vértices nuevos sobre el lugar que ya tenía reservado.
  */
 
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 /** la capa de los moldes: ni la cámara ni las sombras la dibujan; el clic sí la mira */
@@ -36,7 +38,8 @@ export function touch(g: THREE.BufferGeometry) {
 }
 
 /** la forma de los datos de una geometría: dos geometrías con la misma pueden ir en la misma tanda */
-const rev = (g: THREE.BufferGeometry) => (g.userData.rev as number | undefined) ?? 0;
+const rev = (g: THREE.BufferGeometry) =>
+  (g.userData.rev as number | undefined) ?? 0;
 
 function signature(g: THREE.BufferGeometry): string {
   let s = sigCache.get(g);
@@ -52,7 +55,13 @@ function signature(g: THREE.BufferGeometry): string {
   return s;
 }
 
-type GeoSlot = { id: number; refs: number; rev: number; verts: number; indices: number };
+type GeoSlot = {
+  id: number;
+  refs: number;
+  rev: number;
+  verts: number;
+  indices: number;
+};
 
 class Batch {
   readonly mesh: THREE.BatchedMesh;
@@ -72,7 +81,12 @@ class Batch {
   ) {
     const verts = Math.max(4096, sample.getAttribute("position").count * 4);
     const indices = sample.index ? Math.max(8192, sample.index.count * 4) : 0;
-    this.mesh = new THREE.BatchedMesh(64, verts, indices || undefined, material);
+    this.mesh = new THREE.BatchedMesh(
+      64,
+      verts,
+      indices || undefined,
+      material,
+    );
     this.mesh.castShadow = opts.cast;
     this.mesh.receiveShadow = opts.receive;
     this.mesh.renderOrder = opts.order;
@@ -85,15 +99,28 @@ class Batch {
     const m = this.mesh;
     const verts = g.getAttribute("position").count;
     const indices = g.index?.count ?? 0;
-    if (m.unusedVertexCount >= verts && (!g.index || m.unusedIndexCount >= indices)) return;
+    if (
+      m.unusedVertexCount >= verts &&
+      (!g.index || m.unusedIndexCount >= indices)
+    )
+      return;
     // primero se compacta lo que quedó libre; si igual no entra, se agranda
     m.optimize();
-    if (m.unusedVertexCount >= verts && (!g.index || m.unusedIndexCount >= indices)) return;
-    const used = (m as unknown as { _nextVertexStart: number })._nextVertexStart;
-    const usedIdx = (m as unknown as { _nextIndexStart: number })._nextIndexStart;
+    if (
+      m.unusedVertexCount >= verts &&
+      (!g.index || m.unusedIndexCount >= indices)
+    )
+      return;
+    const used = (m as unknown as { _nextVertexStart: number })
+      ._nextVertexStart;
+    const usedIdx = (m as unknown as { _nextIndexStart: number })
+      ._nextIndexStart;
     const maxV = (m as unknown as { _maxVertexCount: number })._maxVertexCount;
     const maxI = (m as unknown as { _maxIndexCount: number })._maxIndexCount;
-    m.setGeometrySize(Math.max(maxV * 2, used + verts * 2), g.index ? Math.max(maxI * 2, usedIdx + indices * 2) : maxI);
+    m.setGeometrySize(
+      Math.max(maxV * 2, used + verts * 2),
+      g.index ? Math.max(maxI * 2, usedIdx + indices * 2) : maxI,
+    );
   }
 
   acquire(g: THREE.BufferGeometry): GeoSlot {
@@ -105,7 +132,13 @@ class Batch {
     }
     this.reserve(g);
     const id = this.mesh.addGeometry(g);
-    slot = { id, refs: 1, rev: rev(g), verts: g.getAttribute("position").count, indices: g.index?.count ?? 0 };
+    slot = {
+      id,
+      refs: 1,
+      rev: rev(g),
+      verts: g.getAttribute("position").count,
+      indices: g.index?.count ?? 0,
+    };
     this.geos.set(g, slot);
     return slot;
   }
@@ -122,9 +155,14 @@ class Batch {
       const old = slot.id;
       this.reserve(g);
       const id = this.mesh.addGeometry(g);
-      const info = (this.mesh as unknown as { _instanceInfo: { active: boolean; geometryIndex: number }[] })._instanceInfo;
+      const info = (
+        this.mesh as unknown as {
+          _instanceInfo: { active: boolean; geometryIndex: number }[];
+        }
+      )._instanceInfo;
       info.forEach((inst, i) => {
-        if (inst.active && inst.geometryIndex === old) this.mesh.setGeometryIdAt(i, id);
+        if (inst.active && inst.geometryIndex === old)
+          this.mesh.setGeometryIdAt(i, id);
       });
       this.mesh.deleteGeometry(old);
       slot.id = id;
@@ -144,8 +182,15 @@ class Batch {
 
   addInstance(slot: GeoSlot): number {
     const m = this.mesh;
-    const info = (m as unknown as { _instanceInfo: unknown[]; _availableInstanceIds: unknown[] });
-    if (info._instanceInfo.length >= m.maxInstanceCount && info._availableInstanceIds.length === 0) m.setInstanceCount(m.maxInstanceCount * 2);
+    const info = m as unknown as {
+      _instanceInfo: unknown[];
+      _availableInstanceIds: unknown[];
+    };
+    if (
+      info._instanceInfo.length >= m.maxInstanceCount &&
+      info._availableInstanceIds.length === 0
+    )
+      m.setInstanceCount(m.maxInstanceCount * 2);
     this.live++;
     return m.addInstance(slot.id);
   }
@@ -156,7 +201,13 @@ class Batch {
   }
 }
 
-type Slot = { batch: Batch; geometry: THREE.BufferGeometry; geo: GeoSlot; inst: number; color: THREE.Color | null };
+type Slot = {
+  batch: Batch;
+  geometry: THREE.BufferGeometry;
+  geo: GeoSlot;
+  inst: number;
+  color: THREE.Color | null;
+};
 
 type Entry = {
   mesh: THREE.Mesh;
@@ -168,19 +219,36 @@ type Entry = {
   visible: boolean;
   matrix: Float32Array;
   seen: number;
+  /** lo que decide la tanda, la última vez: si nada cambió no se arma la clave de nuevo */
+  last: {
+    material: THREE.Material | null;
+    cast: boolean;
+    receive: boolean;
+    order: number;
+    rev: number;
+    as: BatchAs | undefined;
+  };
 };
 
 /** una malla se puede dibujar en tanda: material único, sin grupos ni deformaciones */
 function batchable(o: THREE.Object3D): o is THREE.Mesh {
   const m = o as THREE.Mesh;
-  if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.BatchedMesh).isBatchedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) return false;
+  if (
+    !m.isMesh ||
+    (m as THREE.InstancedMesh).isInstancedMesh ||
+    (m as THREE.BatchedMesh).isBatchedMesh ||
+    (m as THREE.SkinnedMesh).isSkinnedMesh
+  )
+    return false;
   if (o.userData.fake || o.userData.noBatch) return false;
   const mat = m.material;
   if (!mat || Array.isArray(mat)) return false;
   // un sombreador propio tiene que saber dibujarse en tanda (lo declara él)
-  if ((mat as THREE.ShaderMaterial).isShaderMaterial && !mat.userData.batchable) return false;
+  if ((mat as THREE.ShaderMaterial).isShaderMaterial && !mat.userData.batchable)
+    return false;
   const g = m.geometry;
-  if (!g || g.groups.length > 1 || Object.keys(g.morphAttributes).length) return false;
+  if (!g || g.groups.length > 1 || Object.keys(g.morphAttributes).length)
+    return false;
   return !!g.getAttribute("position");
 }
 
@@ -195,7 +263,13 @@ export class PartBatcher {
   /** desde dónde se buscan los moldes */
   source: THREE.Object3D | null = null;
   /** contadores para medir (window.__medidaBench.batch) */
-  readonly stats = { geometriesAdded: 0, geometriesRefreshed: 0, batches: 0, instances: 0, syncs: 0 };
+  readonly stats = {
+    geometriesAdded: 0,
+    geometriesRefreshed: 0,
+    batches: 0,
+    instances: 0,
+    syncs: 0,
+  };
 
   constructor() {
     this.root.name = "tandas";
@@ -205,10 +279,19 @@ export class PartBatcher {
     this.root.userData.batched = true;
   }
 
-  private batchFor(key: string, material: THREE.Material, g: THREE.BufferGeometry, mesh: THREE.Mesh): Batch {
+  private batchFor(
+    key: string,
+    material: THREE.Material,
+    g: THREE.BufferGeometry,
+    mesh: THREE.Mesh,
+  ): Batch {
     let b = this.batches.get(key);
     if (!b) {
-      b = new Batch(key, material, g, { cast: mesh.castShadow, receive: mesh.receiveShadow, order: mesh.renderOrder });
+      b = new Batch(key, material, g, {
+        cast: mesh.castShadow,
+        receive: mesh.receiveShadow,
+        order: mesh.renderOrder,
+      });
       this.batches.set(key, b);
       this.root.add(b.mesh);
       this.stats.batches = this.batches.size;
@@ -216,7 +299,12 @@ export class PartBatcher {
     return b;
   }
 
-  private open(e: Entry, key: string, material: THREE.Material, color: THREE.Color | null): Slot {
+  private open(
+    e: Entry,
+    key: string,
+    material: THREE.Material,
+    color: THREE.Color | null,
+  ): Slot {
     let slot = e.slots.get(key);
     if (slot && slot.geometry !== e.mesh.geometry) {
       this.close(slot);
@@ -248,7 +336,25 @@ export class PartBatcher {
   private visit(mesh: THREE.Mesh, visible: boolean) {
     let e = this.entries.get(mesh);
     if (!e) {
-      e = { mesh, key: "", active: null, slots: new Map(), geometry: mesh.geometry, rev: rev(mesh.geometry), visible: false, matrix: new Float32Array(16).fill(NaN), seen: 0 };
+      e = {
+        mesh,
+        key: "",
+        active: null,
+        slots: new Map(),
+        geometry: mesh.geometry,
+        rev: rev(mesh.geometry),
+        visible: false,
+        matrix: new Float32Array(16).fill(NaN),
+        seen: 0,
+        last: {
+          material: null,
+          cast: false,
+          receive: false,
+          order: 0,
+          rev: -1,
+          as: undefined,
+        },
+      };
       this.entries.set(mesh, e);
       mesh.layers.set(PROXY_LAYER);
     }
@@ -272,17 +378,41 @@ export class PartBatcher {
         }
       }
     }
-    const as = mesh.material && (mesh.material as THREE.Material).userData.batchAs as BatchAs | undefined;
-    const material = as ? as.material : (mesh.material as THREE.Material);
-    const key = `${material.uuid}|${signature(mesh.geometry)}|${mesh.castShadow ? 1 : 0}${mesh.receiveShadow ? 1 : 0}|${mesh.renderOrder}`;
-    if (key !== e.key) {
-      if (e.active && e.visible) e.active.batch.mesh.setVisibleAt(e.active.inst, false);
-      e.active = this.open(e, key, material, as ? as.color : null);
-      e.key = key;
-      e.matrix[0] = NaN;
-      e.active.batch.mesh.setVisibleAt(e.active.inst, visible);
-      e.visible = visible;
-    } else if (as && e.active && (!e.active.color || !e.active.color.equals(as.color))) {
+    const own = mesh.material as THREE.Material;
+    const as = own.userData.batchAs as BatchAs | undefined;
+    const l = e.last;
+    if (
+      l.material !== own ||
+      l.cast !== mesh.castShadow ||
+      l.receive !== mesh.receiveShadow ||
+      l.order !== mesh.renderOrder ||
+      l.rev !== e.rev ||
+      l.as !== as ||
+      !e.active
+    ) {
+      l.material = own;
+      l.cast = mesh.castShadow;
+      l.receive = mesh.receiveShadow;
+      l.order = mesh.renderOrder;
+      l.rev = e.rev;
+      l.as = as;
+      const material = as ? as.material : own;
+      const key = `${material.uuid}|${signature(mesh.geometry)}|${mesh.castShadow ? 1 : 0}${mesh.receiveShadow ? 1 : 0}|${mesh.renderOrder}`;
+      if (key !== e.key) {
+        if (e.active && e.visible)
+          e.active.batch.mesh.setVisibleAt(e.active.inst, false);
+        e.active = this.open(e, key, material, as ? as.color : null);
+        e.key = key;
+        e.matrix[0] = NaN;
+        e.active.batch.mesh.setVisibleAt(e.active.inst, visible);
+        e.visible = visible;
+      }
+    }
+    if (
+      as &&
+      e.active &&
+      (!e.active.color || !e.active.color.equals(as.color))
+    ) {
       e.active.batch.mesh.setColorAt(e.active.inst, as.color);
       e.active.color = as.color.clone();
     }
@@ -332,7 +462,8 @@ export class PartBatcher {
       mesh.layers.set(0);
     }
     for (const b of this.batches.values()) b.shown = 0;
-    for (const e of this.entries.values()) if (e.active && e.visible) e.active.batch.shown++;
+    for (const e of this.entries.values())
+      if (e.active && e.visible) e.active.batch.shown++;
     let instances = 0;
     for (const b of this.batches.values()) {
       b.mesh.visible = b.shown > 0;
@@ -356,4 +487,53 @@ export class PartBatcher {
     }
     this.batches.clear();
   }
+}
+
+/** ?tandas=0 dibuja como antes, una malla por pieza (para comparar) */
+function batchingWanted(): boolean {
+  if (typeof window === "undefined") return true;
+  return new URLSearchParams(window.location.search).get("tandas") !== "0";
+}
+
+/**
+ * Dibuja en tandas todo lo que cuelga del grupo que devuelve (las piezas del
+ * mueble). Las tandas se ponen al día una vez por cuadro, en el primer dibujo
+ * con la cámara de la escena: con las matrices ya calculadas y antes de las
+ * sombras. Otros dibujos del mismo cuadro (la sombra de apoyo, que mira desde
+ * abajo) usan lo que quedó.
+ */
+export function usePartBatcher() {
+  const source = useRef<THREE.Group>(null);
+  const scene = useThree((s) => s.scene);
+  const raycaster = useThree((s) => s.raycaster);
+  const get = useThree((s) => s.get);
+  const batcher = useMemo(
+    () => (batchingWanted() ? new PartBatcher() : null),
+    [],
+  );
+  useEffect(() => {
+    if (!batcher) return;
+    batcher.source = source.current;
+    scene.add(batcher.root);
+    // los moldes están en su capa: el clic tiene que mirarla
+    raycaster.layers.enable(PROXY_LAYER);
+    const prev = scene.onBeforeRender;
+    scene.onBeforeRender = function (...args) {
+      prev.apply(this, args);
+      if (args[2] === get().camera) batcher.sync();
+    };
+    const w = window as unknown as { __medidaBench?: Record<string, unknown> };
+    w.__medidaBench = { ...(w.__medidaBench ?? {}), batch: batcher.stats };
+    return () => {
+      scene.onBeforeRender = prev;
+      scene.remove(batcher.root);
+      raycaster.layers.disable(PROXY_LAYER);
+      batcher.dispose();
+    };
+  }, [batcher, scene, raycaster, get]);
+  // cada cuadro hay que volver a mirar: algo pudo moverse
+  useFrame(() => {
+    if (batcher) batcher.dirty = true;
+  });
+  return source;
 }

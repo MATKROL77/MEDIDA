@@ -26,6 +26,8 @@ const HALO_GAIN = 1.6;
 const CEILING = 1.6;
 
 const VERTEX = /* glsl */ `
+#include <common>
+#include <batching_pars_vertex>
 attribute vec3 rel;
 attribute vec4 aim;
 attribute vec4 edge;
@@ -41,7 +43,13 @@ void main() {
   vEdge = edge;
   vUv = uv;
   vSpan = span;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // dibujada en tanda con las demás luces (ver batching.ts): cada una con su lugar
+  #include <batching_vertex>
+  vec4 p = vec4(position, 1.0);
+  #ifdef USE_BATCHING
+    p = batchingMatrix * p;
+  #endif
+  gl_Position = projectionMatrix * modelViewMatrix * p;
 }
 `;
 
@@ -109,6 +117,8 @@ export function createWashMaterial(): WashMaterial {
     side: THREE.DoubleSide,
   }) as WashMaterial;
   m.userData.fake = true;
+  // sabe dibujarse en tanda: todas las luces de un mueble van en un solo dibujo
+  m.userData.batchable = true;
   return m;
 }
 
