@@ -1004,7 +1004,9 @@ function SceneContents(props: ContentsProps) {
   const hq = props.qualityState.level !== "baja";
   // precompilado: el mueble montado, sin que avance un cuadro, hasta tener todo compilado y subido
   const [warm, setWarm] = useState(false);
-  const extra = useCallback(() => kitMaterials(kit), [kit]);
+  // además de lo que ya está en la escena: todas las terminaciones del juego y la luz de las tiras
+  // (prender los LED de un mueble que no los tenía monta piezas con ese shader)
+  const extra = useCallback(() => [...kitMaterials(kit), washMaterial(kit)], [kit]);
   const onWarm = useCallback((r: WarmupReport) => {
     setWarm(true);
     const w = window as unknown as { __medidaBench?: Record<string, unknown> };

@@ -195,6 +195,8 @@ function delta(before, after) {
     materialsCreated: d("materialsCreated"),
     texturesCreated: d("texturesCreated"),
     programsCreated: d("programsCreated"),
+    // cuadros que dibujó el visor durante la acción (render a pedido: quieto, casi cero)
+    rendered: d("frames"),
   };
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
 }
@@ -240,9 +242,10 @@ async function measure(page, name, fn, results, settle = 600, net = NET) {
     ...created,
   };
   results.push(row);
+  const drew = created.rendered !== undefined ? `  ${created.rendered} cuadros` : "";
   const made = created.programsCreated !== undefined ? `  +${created.geometriesCreated} geo +${created.materialsCreated} mat +${created.programsCreated} prog` : created.programsLive !== undefined ? `  Δ${created.geometriesLive} geo Δ${created.programsLive} prog` : "";
   console.log(
-    `  ${name.padEnd(34)} ${String(row.fpsAvg ?? "-").padStart(6)} fps  máx ${String(row.maxFrameMs ?? "-").padStart(7)} ms  tarea larga ${String(row.maxLongTaskMs).padStart(5)} ms${info ? `  ${info.calls} dc, ${Math.round(info.triangles / 1000)} k tri` : ""}${made}${net && row.bytes ? `  ${(row.bytes / 1e3).toFixed(0)} kB` : ""}${note && note !== true ? `  (${note})` : ""}`,
+    `  ${name.padEnd(34)} ${String(row.fpsAvg ?? "-").padStart(6)} fps  máx ${String(row.maxFrameMs ?? "-").padStart(7)} ms  tarea larga ${String(row.maxLongTaskMs).padStart(5)} ms${info ? `  ${info.calls} dc, ${Math.round(info.triangles / 1000)} k tri` : ""}${made}${drew}${net && row.bytes ? `  ${(row.bytes / 1e3).toFixed(0)} kB` : ""}${note && note !== true ? `  (${note})` : ""}`,
   );
 }
 
