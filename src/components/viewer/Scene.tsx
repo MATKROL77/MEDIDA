@@ -635,10 +635,13 @@ function Effects({ settings, rich, bus }: { settings: QualitySettings; rich: boo
       </EffectComposer>
     );
   const fast = settings.ao === "fast" || rich;
+  // en media, el juego "low" de N8AO (16 muestras): el "performance" (8) granula las melaminas lisas;
+  // el de 8 queda para baja, donde la oclusión solo está en los ambientes armados
+  const aoQuality = settings.ao === "fast" ? "low" : "performance";
   return (
     // cada combinación es otro compositor (la clave lo rearma), no el mismo con un hijo menos
-    <EffectComposer key={`${fast ? "fast" : "off"}-${settings.msaa}`} enabled={enabled} multisampling={settings.msaa} enableNormalPass={false}>
-      {fast ? <N8AO {...ao} intensity={rich ? 2 : 1.6} quality="performance" /> : <></>}
+    <EffectComposer key={`${fast ? `fast-${aoQuality}` : "off"}-${settings.msaa}`} enabled={enabled} multisampling={settings.msaa} enableNormalPass={false}>
+      {fast ? <N8AO {...ao} intensity={rich ? 2 : 1.6} quality={aoQuality} /> : <></>}
       {bloom}
       <Vignette offset={0.3} darkness={0.2} />
       <ToneMapping mode={tone} />

@@ -43,7 +43,9 @@ export type QualitySettings = {
 export const QUALITY: Readonly<Record<QualityLevel, Readonly<QualitySettings>>> = {
   alta: { maxDpr: 2, shadowMapSize: 2048, ao: "full", msaa: 2, bloom: true, decorDensity: 1, regress: false },
   media: { maxDpr: 1.5, shadowMapSize: 1024, ao: "fast", msaa: 0, bloom: true, decorDensity: 0.7, regress: true },
-  baja: { maxDpr: 1, shadowMapSize: 512, ao: "off", msaa: 0, bloom: true, decorDensity: 0.4, regress: true },
+  // baja también con 1024: con 512 las sombras suaves (PCSS) granulan las melaminas claras, y el
+  // mapa se vuelve a dibujar solo cuando algo cambia (ShadowGate), así que cuesta poco
+  baja: { maxDpr: 1, shadowMapSize: 1024, ao: "off", msaa: 0, bloom: true, decorDensity: 0.4, regress: true },
 };
 
 /** un nivel más arriba (+1) o más abajo (-1), sin pasarse de los extremos */
