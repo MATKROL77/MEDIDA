@@ -54,7 +54,9 @@ const IDLE_EVERY = 24;
 
 const DEPTH_VERTEX = /* glsl */ `
 #include <common>
+#include <batching_pars_vertex>
 void main() {
+  #include <batching_vertex>
   #include <begin_vertex>
   #include <project_vertex>
 }`;
@@ -225,7 +227,8 @@ export function Grounding({ assembly, hq, strength, plane = "floor" }: Props) {
       if (!o.visible || (o as THREE.Light).isLight) return;
       const material = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       const flags = material && !Array.isArray(material) ? material.userData : null;
-      if (o.userData.fake || o.userData.noContact || flags?.fake || flags?.noContact) {
+      // las tandas (ver batching.ts) son un truco del 3D rápido, pero lo que dibujan sí apoya
+      if ((o.userData.fake && !o.userData.batched) || o.userData.noContact || flags?.fake || flags?.noContact) {
         o.visible = false;
         kit.hidden.push(o);
       }
