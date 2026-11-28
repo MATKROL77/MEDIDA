@@ -26,6 +26,7 @@ import { MM, PartNode, Presence } from "./PartNode";
 import type { FloorType } from "./constants";
 import { Grounding } from "./Grounding";
 import { washMaterial } from "./ledWash";
+import { ExposureEffect } from "./grade";
 import { createPhotoBus, photoCapable, type PhotoBus, PhotoMode, type PhotoStatus } from "./PhotoMode";
 import { photoSet, photosSettled, type PhotoId } from "./photo";
 import { backdropColor, Room, type Walls } from "./Room";
@@ -111,6 +112,12 @@ export const STUDIO_BACKDROP = "#e9e4dc";
  * sobre fondo liso: el mueble no cambia de cara al cambiar de ambiente.
  */
 const LIGHT = { environment: 0.72, sky: 1.15, key: 2.2 } as const;
+/**
+ * La curva de tonos y la exposición del 3D rápido. Neutra (la de Khronos para
+ * mostrar productos): los colores salen como son y solo se aprietan los
+ * brillos; una melamina blanca se lee blanca, sin quemarse.
+ */
+const TONE = { mode: ToneMappingMode.NEUTRAL, exposure: 1, agxExposure: 1.5 } as const;
 /**
  * Cómo se gira la foto del estudio alrededor del mueble (del lado de la luz
  * principal; del otro, en espejo). Tal como viene, el fondo blanco grande del
@@ -612,12 +619,21 @@ function useShown(bus: PhotoBus) {
  *   sin ella un tapizado parece plástico, y SMAA.
  * El resplandor de los LED queda en los tres.
  */
+// PRUEBA (se saca): ?tono=agx|neutral&expo=1.2 para comparar curvas en capturas
+const TONE_TEST = (() => {
+  if (typeof window === "undefined") return null;
+  const q = new URLSearchParams(window.location.search);
+  const t = q.get("tono");
+  const e = Number(q.get("expo"));
+  return { mode: t === "agx" ? ToneMappingMode.AGX : t === "neutral" ? ToneMappingMode.NEUTRAL : null, exposure: e > 0 ? e : null };
+})();
+
 function Effects({ settings, rich, bus }: { settings: QualitySettings; rich: boolean; bus: PhotoBus }) {
   // mientras la foto tapa todo, el compositor no dibuja: la placa de video queda para el trazado
   const enabled = !useShown(bus);
-  // curva de tonos neutra (la de Khronos para mostrar productos): los colores salen como son
-  // y solo se aprietan los brillos; una melamina blanca se lee blanca, sin quemarse
-  const tone = ToneMappingMode.NEUTRAL;
+  const tone = TONE_TEST?.mode ?? TONE.mode;
+  const exposureValue = TONE_TEST?.exposure ?? (tone === ToneMappingMode.AGX ? TONE.agxExposure : TONE.exposure);
+  const exposure = useMemo(() => new ExposureEffect(exposureValue), [exposureValue]);
   // el resplandor es solo de los LED y de algún brillo del metal: ni el fondo liso ni un blanco a plena luz llegan
   const threshold = 1.45;
   // la oclusión marca los rincones y el apoyo, sin tapar los huecos: corta y suave, en un marrón oscuro
@@ -630,6 +646,7 @@ function Effects({ settings, rich, bus }: { settings: QualitySettings; rich: boo
         <N8AO {...ao} intensity={rich ? 2.2 : 1.8} quality="medium" />
         {bloom}
         <Vignette offset={0.3} darkness={0.2} />
+        <primitive object={exposure} />
         <ToneMapping mode={tone} />
         {settings.msaa ? <></> : <SMAA />}
       </EffectComposer>
@@ -644,6 +661,7 @@ function Effects({ settings, rich, bus }: { settings: QualitySettings; rich: boo
       {fast ? <N8AO {...ao} intensity={rich ? 2 : 1.6} quality={aoQuality} /> : <></>}
       {bloom}
       <Vignette offset={0.3} darkness={0.2} />
+      <primitive object={exposure} />
       <ToneMapping mode={tone} />
       {settings.msaa ? <></> : <SMAA />}
     </EffectComposer>
@@ -851,7 +869,7 @@ function ViewZoom({ zoom, visible, fitInfo }: { zoom?: { current: number }; visi
 }
 
 /** foto HDR de un estudio fotográfico real (Poly Haven, CC0): reflejos y luz de relleno creíbles */
-export const STUDIO_HDRI = "/env/studio_small_09-1k.hdr";
+export const STUDIO_HDRI = "/env/studio_small_09-512.hdr";
 
 /** se monta recién cuando la foto del estudio terminó de bajar (adentro del mismo Suspense) */
 function Mounted({ onMount }: { onMount: () => void }) {

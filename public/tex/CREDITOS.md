@@ -26,4 +26,4 @@ Las genera `scripts/textures.mjs`.
 
 | Uso | Recurso | Autor |
 | --- | --- | --- |
-| Luz y reflejos del 3D (`public/env/studio_small_09-1k.hdr`) | [Studio Small 09](https://polyhaven.com/a/studio_small_09) | Sergej Majboroda |
+| Luz y reflejos del 3D (`public/env/studio_small_09-512.hdr`, reducida a 512 × 256) | [Studio Small 09](https://polyhaven.com/a/studio_small_09) | Sergej Majboroda |

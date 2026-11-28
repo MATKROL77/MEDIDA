@@ -13,7 +13,7 @@ export function Warmup() {
     if (connection?.saveData) return;
     const start = () => {
       import("@/components/viewer/Scene").catch(() => {});
-      fetch("/env/studio_small_09-1k.hdr", { priority: "low" } as RequestInit).catch(() => {});
+      fetch("/env/studio_small_09-512.hdr", { priority: "low" } as RequestInit).catch(() => {});
     };
     // Safari no tiene requestIdleCallback: un rato después de cargar
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
