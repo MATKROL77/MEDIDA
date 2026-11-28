@@ -3,13 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "description": "MEDIDA: configuradores 3D de productos a medida, con precio al instante y despiece para el fabricante",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
+    "predev": "node packages/render-kit/scripts/copy-gpu-benchmarks.mjs public/gpu",
     "dev": "next dev",
+    "prebuild": "node packages/render-kit/scripts/copy-gpu-benchmarks.mjs public/gpu",
     "build": "next build",
     "start": "npx serve out",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p worker && tsc --noEmit -p worker/test",
-    "test": "node --experimental-strip-types --test src/lib/*.test.ts worker/test/*.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/*.test.ts worker/test/*.test.ts packages/*/test/*.test.ts",
     "capture": "node --experimental-strip-types scripts/capture.mjs",
     "preview": "next build && wrangler dev --port 8787 --var DEV_OUTBOX:1",
     "textures": "NODE_USE_ENV_PROXY=1 node --experimental-strip-types scripts/textures.mjs",
@@ -20,6 +25,8 @@
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.7.0",
     "@react-three/postprocessing": "3.1.3",
+    "@umbral/render-kit": "0.1.0",
+    "@umbral/render-kit-interiors": "0.1.0",
     "next": "^15.5.4",
     "postprocessing": "6.39.5",
     "r3f-perf": "^7.2.3",

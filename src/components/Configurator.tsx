@@ -24,7 +24,9 @@ import { SaveSheet, type SaveChoice } from "@/components/designs/SaveSheet";
 import { ContactLink } from "@/components/site/ContactLink";
 import { Logo } from "@/components/site/Logo";
 import { IconCheck, IconClose, IconDecor, IconHeart, IconWhatsapp } from "@/components/site/icons";
-import { Dimension, DimensionCards, ExpandToggle, LoadingVeil, OptionCard, Section, Segmented, Stepper, Swatches, SwipeHint, Toggle, Tool, ViewerToolbar, useAnimatedNumber, usePortraitPhone, useScrollShrink, type ViewTool } from "@/components/controls";
+import { ReadyPlaceholder } from "@umbral/render-kit/dom";
+
+import { Dimension, DimensionCards, ExpandToggle, OptionCard, Section, Segmented, Stepper, Swatches, SwipeHint, Toggle, Tool, ViewerToolbar, useAnimatedNumber, usePortraitPhone, useScrollShrink, type ViewTool } from "@/components/controls";
 import { FLOORS, WALL_COLORS, type FloorType } from "@/components/viewer/constants";
 import { PhotoBadge, usePhotoMode } from "@/components/PhotoControls";
 import type { ViewName } from "@/components/viewer/Scene";
@@ -363,8 +365,16 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
           teléfono queda fijo mientras se recorren las opciones, para ver cada cambio */}
       <section ref={sectionRef} className={`sticky top-0 z-20 overflow-hidden bg-[#f0efed] max-lg:rounded-b-[1.75rem] lg:relative lg:z-auto lg:h-full ${portrait ? "h-[78dvh]" : "h-[max(46dvh,300px)]"}`}>
         <h1 className="sr-only">{workshop ? `Configurador de placares de ${workshop.name}` : "Configurador de placares a medida"}</h1>
-        {/* hasta que el 3D tiene sus texturas no se muestra nada a medio cargar: solo el aviso */}
-        <LoadingVeil show={!ready} />
+        {/* hasta que el 3D está listo (el mueble con sus materiales, sus sombras y sus shaders
+            compilados) se ve la foto del producto; después, un fundido de 300 ms al 3D */}
+        <ReadyPlaceholder show={!ready} src="/img/familia-placares.webp" background="#f0efed">
+          <div className="absolute inset-x-0 bottom-[5.25rem] flex justify-center">
+            <div role="status" className="glass flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-ink">
+              <span className="size-3.5 animate-spin rounded-full border-2 border-navy/20 border-t-navy motion-reduce:animate-none" aria-hidden />
+              <span>Preparando el 3D…</span>
+            </div>
+          </div>
+        </ReadyPlaceholder>
         <div ref={canvasRef} className={`absolute inset-0 transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"}`}>
           <Viewer3D
             config={config}

@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   // cada ruta como carpeta con index.html: no depende de reescrituras del hosting
   trailingSlash: true,
   images: { unoptimized: true },
+  // los paquetes del kit de render (packages/*) son TypeScript sin compilar: los transpila Next
+  transpilePackages: ["@umbral/render-kit", "@umbral/render-kit-interiors"],
 };
 
 export default nextConfig;

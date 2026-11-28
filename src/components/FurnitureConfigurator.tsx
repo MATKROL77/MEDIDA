@@ -7,7 +7,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { IconBulb, IconCamera, IconDoor, IconExplode, IconFront, IconThree } from "@/components/icons";
 import { OtherConfigurators } from "@/components/OtherConfigurators";
 import { SendSheet } from "@/components/SendSheet";
-import { Dimension, DimensionCards, ExpandToggle, LoadingVeil, Section, Segmented, Stepper, Swatches, SwipeHint, Toggle, Tool, ViewerToolbar, useAnimatedNumber, usePortraitPhone, useScrollShrink, type ViewTool } from "@/components/controls";
+import { ReadyPlaceholder } from "@umbral/render-kit/dom";
+
+import { Dimension, DimensionCards, ExpandToggle, Section, Segmented, Stepper, Swatches, SwipeHint, Toggle, Tool, ViewerToolbar, useAnimatedNumber, usePortraitPhone, useScrollShrink, type ViewTool } from "@/components/controls";
 import { SaveSheet, type SaveChoice } from "@/components/designs/SaveSheet";
 import { Logo } from "@/components/site/Logo";
 import { IconCheck, IconClose, IconDecor, IconHeart } from "@/components/site/icons";
@@ -223,8 +225,16 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
     <div className="lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_440px]">
       <section ref={sectionRef} className={`sticky top-0 z-20 overflow-hidden bg-[#f0efed] max-lg:rounded-b-[1.75rem] lg:relative lg:z-auto lg:h-full ${portrait ? "h-[78dvh]" : "h-[max(46dvh,300px)]"}`}>
         <h1 className="sr-only">Configurador de {spec.title.toLowerCase()}</h1>
-        {/* hasta que el 3D tiene sus texturas no se muestra nada a medio cargar: solo el aviso */}
-        <LoadingVeil show={!ready} />
+        {/* hasta que el 3D está listo (el mueble con sus materiales, sus sombras y sus shaders
+            compilados) se ve la foto del producto; después, un fundido de 300 ms al 3D */}
+        <ReadyPlaceholder show={!ready} src={`/img/familia-${family}.webp`} background="#f0efed">
+          <div className="absolute inset-x-0 bottom-[5.25rem] flex justify-center">
+            <div role="status" className="glass flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-ink">
+              <span className="size-3.5 animate-spin rounded-full border-2 border-navy/20 border-t-navy motion-reduce:animate-none" aria-hidden />
+              <span>Preparando el 3D…</span>
+            </div>
+          </div>
+        </ReadyPlaceholder>
         <div ref={canvasRef} className={`absolute inset-0 transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"}`}>
           <Viewer3D
             config={look}

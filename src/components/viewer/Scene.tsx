@@ -1,6 +1,6 @@
 "use client";
 
-import { Edges, Environment, Lightformer, OrbitControls, PerformanceMonitor, SoftShadows } from "@react-three/drei";
+import { Edges, Environment, Lightformer, OrbitControls, PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
@@ -8,7 +8,11 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
+import { compileMaterials, CompileGate, detectQuality, fitToBounds, installSoftShadows, parseLevel, QUALITY, QualityContext, RegressProbe, RegressWhileDragging, runWhenIdle, Sleeper, stepLevel, targetDpr, uploadTextures, Warmup, type DetectedQuality, type QualityLevel, type QualitySettings, type QualityState, type WarmupReport } from "@umbral/render-kit";
+import { preloadPlan } from "@umbral/render-kit-interiors";
+
 import { aspectReach } from "@/lib/framing";
+import { catalog } from "@/lib/catalog";
 import { needsWall, type Assembly, type RunAssembly } from "@/lib/assembly";
 import { DebugPerf } from "./DebugPerf";
 import { ledHex, type WardrobeConfig } from "@/lib/model";
@@ -22,7 +26,7 @@ import type { FloorType } from "./constants";
 import { Grounding } from "./Grounding";
 import { washMaterial } from "./ledWash";
 import { createPhotoBus, photoCapable, type PhotoBus, PhotoMode, type PhotoStatus } from "./PhotoMode";
-import { photosSettled } from "./photo";
+import { photoSet, photosSettled, type PhotoId } from "./photo";
 import { backdropColor, Room, type Walls } from "./Room";
 
 export type ViewName = "front" | "three" | "side" | "top" | "back";
@@ -77,7 +81,7 @@ export type ViewerProps = {
    */
   visible?: { current: number };
   /** fija la calidad, como ?calidad= en la dirección; la herramienta de capturas la cambia en vivo */
-  quality?: "alta" | "baja";
+  quality?: "alta" | "media" | "baja";
   /** cuenta los cuadros dibujados en window.__medidaFrames, para la herramienta de capturas */
   countFrames?: boolean;
   /** modo foto: con la escena quieta, el 3D se recalcula con trazado de rayos */
@@ -275,7 +279,7 @@ function sequence(
  */
 const SOFTBOX = { room: 3.1 * 7.5, studio: 2.1 * 7.5 };
 
-function KeyLight({ span, shape, rich }: { span: number; shape: WardrobeConfig["shape"]; rich: boolean }) {
+function KeyLight({ span, shape, rich, mapSize }: { span: number; shape: WardrobeConfig["shape"]; rich: boolean; mapSize: number }) {
   const anim = useSceneAnim();
   const key = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
@@ -293,6 +297,19 @@ function KeyLight({ span, shape, rich }: { span: number; shape: WardrobeConfig["
   const keyPos = useMemo(() => new THREE.Vector3(side * 3.9, 5.4, 4.6), [side]);
   const softPos = useMemo(() => new THREE.Vector3(side * 4.5, 4.2, 3.6), [side]);
   useEffect(() => softbox.current?.lookAt(0, 0.6, 0), [softPos]);
+  // la resolución de la sombra sigue al nivel de calidad: el mapa se rehace con el tamaño nuevo
+  // (la propiedad `shadow-mapSize` cambia el número, pero el mapa ya hecho queda del tamaño viejo)
+  const gl = useThree((s) => s.gl);
+  const madeSize = useRef(mapSize);
+  useEffect(() => {
+    const light = key.current;
+    if (!light || madeSize.current === mapSize) return;
+    madeSize.current = mapSize;
+    light.shadow.mapSize.set(mapSize, mapSize);
+    light.shadow.map?.dispose();
+    light.shadow.map = null;
+    gl.shadowMap.needsUpdate = true;
+  }, [mapSize, gl]);
   useFrame(() => {
     const night = 1 - DUSK * anim.lights.v;
     if (key.current) key.current.intensity = LIGHT.key * night;
@@ -315,7 +332,7 @@ function KeyLight({ span, shape, rich }: { span: number; shape: WardrobeConfig["
         intensity={LIGHT.key}
         color="#fff9f1"
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[mapSize, mapSize]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.025}
         shadow-camera-left={-reach}
@@ -410,12 +427,14 @@ function Centered({ assembly, children }: { assembly: Assembly; children: React.
 /** el último encuadre calculado: a qué distancia quedó la cámara y cuánto mide de alto el mueble (m) */
 type FitInfo = { dist: number; height: number; near: number };
 
-function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo }: { assembly: Assembly; view: ViewerProps["view"]; intro: boolean; sway: boolean; framing: number; minRadius: number; fitInfo: { current: FitInfo } }) {
+function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo, onFit }: { assembly: Assembly; view: ViewerProps["view"]; intro: boolean; sway: boolean; framing: number; minRadius: number; fitInfo: { current: FitInfo }; onFit: (distance: number) => void }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
   const size = useThree((s) => s.size);
   const anim = useSceneAnim();
-  const flight = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; snap?: boolean } | null>(null);
+  // `t`: cuánto lleva volando (s). Si algo frena la cámara antes de llegar (un tope de los
+  // controles), el vuelo se termina igual: si no, la escena nunca se quedaba quieta y no se dormía
+  const flight = useRef<{ pos: THREE.Vector3; target: THREE.Vector3; snap?: boolean; t?: number } | null>(null);
   const first = useRef(true);
   // vaivén: desde qué ángulo oscila, desde cuándo, y si la persona tiene la cámara
   const swing = useRef({ base: 0, since: 0, held: false, releasedAt: -Infinity, flying: true });
@@ -423,24 +442,23 @@ function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo }:
   const dims = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
   const key = dims.map((d) => Math.round(d / 50)).join("x");
 
+  // encuadre automático (@umbral/render-kit): entra entero según su tamaño y la forma del lienzo
   const fit = (dir: THREE.Vector3) => {
-    // un mueble chico no se mira con la cámara pegada: se ve con algo de su ambiente
-    const radius = Math.max(minRadius, 0.5 * Math.hypot(dims[0], dims[1], dims[2]) * MM);
-    const fov = THREE.MathUtils.degToRad(camera.fov);
-    const aspect = size.width / size.height;
-    // margen para la barra de arriba y la de abajo del visor
-    let dist = (radius / Math.sin(fov / 2)) * 1.1 * framing;
-    dist *= aspectReach(aspect);
-    // que entre a lo ancho: en un celular parado, el encuadre cercano dejaba un mueble de TV o
-    // una cama cortados a los costados. Se mira el ancho de frente (y la profundidad de costado)
-    const hfov = 2 * Math.atan(Math.tan(fov / 2) * aspect);
-    const across = Math.max(Math.abs(dir.x), Math.abs(dir.z)) > 0 ? (Math.abs(dir.x) * dims[2] + Math.abs(dir.z) * dims[0]) / Math.hypot(dir.x, dir.z) : dims[0];
-    const wide = ((0.5 * Math.max(across, dims[0] * 0.85) * MM) / Math.tan(hfov / 2)) * 1.12 + 0.5 * Math.min(dims[0], dims[2]) * MM;
-    dist = Math.max(dist, wide);
+    const f = fitToBounds({
+      dims: [dims[0] * MM, dims[1] * MM, dims[2] * MM],
+      dir: [dir.x, dir.y, dir.z],
+      fov: camera.fov,
+      aspect: size.width / size.height,
+      framing,
+      minRadius,
+      reach: aspectReach,
+    });
     // lo más cerca de la cámara (el canto de adelante) se ve más alto que el centro
-    fitInfo.current = { dist, height: dims[1] * MM, near: 0.5 * Math.max(dims[0], dims[2]) * MM };
-    const target = new THREE.Vector3(0, dims[1] * 0.46 * MM, 0);
-    return { pos: target.clone().addScaledVector(dir.clone().normalize(), dist), target };
+    fitInfo.current = { dist: f.distance, height: dims[1] * MM, near: 0.5 * Math.max(dims[0], dims[2]) * MM };
+    // la distancia máxima de los controles tiene que dejar llegar al encuadre (un sillón de 3,6 m en
+    // un teléfono parado pide más de los 9 m del ambiente armado y quedaba cortado a los costados)
+    onFit(f.distance);
+    return { pos: new THREE.Vector3(...f.position), target: new THREE.Vector3(...f.target) };
   };
 
   // vista pedida desde la barra
@@ -504,11 +522,14 @@ function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo }:
         flight.current = null;
         return;
       }
-      const k = 1 - Math.exp(-clampDt(dt) * 3.2);
+      const d = clampDt(dt);
+      const k = 1 - Math.exp(-d * 3.2);
       camera.position.lerp(f.pos, k);
       controls.target.lerp(f.target, k);
       controls.update();
-      if (camera.position.distanceTo(f.pos) < 0.003 && controls.target.distanceTo(f.target) < 0.003) flight.current = null;
+      f.t = (f.t ?? 0) + d;
+      // a los 3 s de vuelo ya llegó (queda menos de una diezmilésima del camino) o algo la frenó
+      if ((camera.position.distanceTo(f.pos) < 0.003 && controls.target.distanceTo(f.target) < 0.003) || f.t > 3) flight.current = null;
       return;
     }
     if (!sway) return;
@@ -582,7 +603,15 @@ function useShown(bus: PhotoBus) {
   );
 }
 
-function Effects({ hq, rich, bus }: { hq: boolean; rich: boolean; bus: PhotoBus }) {
+/**
+ * El post-procesado de cada nivel de calidad (`QUALITY` de @umbral/render-kit):
+ * - alta: oclusión completa, suavizado por hardware (MSAA ×2);
+ * - media: la oclusión rápida y SMAA (un pase barato en lugar del MSAA);
+ * - baja: sin oclusión (es lo más caro) salvo en los ambientes armados, donde
+ *   sin ella un tapizado parece plástico, y SMAA.
+ * El resplandor de los LED queda en los tres.
+ */
+function Effects({ settings, rich, bus }: { settings: QualitySettings; rich: boolean; bus: PhotoBus }) {
   // mientras la foto tapa todo, el compositor no dibuja: la placa de video queda para el trazado
   const enabled = !useShown(bus);
   // curva de tonos neutra (la de Khronos para mostrar productos): los colores salen como son
@@ -592,25 +621,27 @@ function Effects({ hq, rich, bus }: { hq: boolean; rich: boolean; bus: PhotoBus 
   const threshold = 1.45;
   // la oclusión marca los rincones y el apoyo, sin tapar los huecos: corta y suave, en un marrón oscuro
   const ao = { aoRadius: 0.3, distanceFalloff: 1, color: "#22160d", halfRes: true } as const;
-  // dos composiciones fijas: el compositor no admite hijos que aparecen y desaparecen
-  if (hq)
+  const bloom = settings.bloom ? <Bloom mipmapBlur intensity={0.7} luminanceThreshold={threshold} luminanceSmoothing={0.3} radius={0.7} /> : <></>;
+  // composiciones fijas, una por nivel: el compositor no admite hijos que aparecen y desaparecen
+  if (settings.ao === "full")
     return (
-      <EffectComposer enabled={enabled} multisampling={2} enableNormalPass={false}>
+      <EffectComposer key={`full-${settings.msaa}`} enabled={enabled} multisampling={settings.msaa} enableNormalPass={false}>
         <N8AO {...ao} intensity={rich ? 2.2 : 1.8} quality="medium" />
-        <Bloom mipmapBlur intensity={0.7} luminanceThreshold={threshold} luminanceSmoothing={0.3} radius={0.7} />
+        {bloom}
         <Vignette offset={0.3} darkness={0.2} />
         <ToneMapping mode={tone} />
+        {settings.msaa ? <></> : <SMAA />}
       </EffectComposer>
     );
-  // en equipos chicos se va la oclusión, que es lo más caro; el brillo de los LED queda
+  const fast = settings.ao === "fast" || rich;
   return (
-    <EffectComposer enabled={enabled} multisampling={0} enableNormalPass={false}>
-      {/* sin oclusión un tapizado parece plástico: en los ambientes armados queda, a media resolución */}
-      {rich ? <N8AO {...ao} intensity={2} quality="performance" /> : <></>}
-      <Bloom mipmapBlur intensity={0.7} luminanceThreshold={threshold} luminanceSmoothing={0.3} radius={0.7} />
+    // cada combinación es otro compositor (la clave lo rearma), no el mismo con un hijo menos
+    <EffectComposer key={`${fast ? "fast" : "off"}-${settings.msaa}`} enabled={enabled} multisampling={settings.msaa} enableNormalPass={false}>
+      {fast ? <N8AO {...ao} intensity={rich ? 2 : 1.6} quality="performance" /> : <></>}
+      {bloom}
       <Vignette offset={0.3} darkness={0.2} />
       <ToneMapping mode={tone} />
-      <SMAA />
+      {settings.msaa ? <></> : <SMAA />}
     </EffectComposer>
   );
 }
@@ -729,132 +760,7 @@ function StudioFallback() {
   );
 }
 
-/**
- * Con todo quieto, el 3D deja de dibujar: un cuadro con sombras suaves,
- * oclusión y brillo cuesta lo mismo aunque nada cambie, y redibujarlo 60
- * veces por segundo calienta la compu y traba el teléfono. Cualquier toque,
- * cambio de opción, deslizamiento o textura que termina de bajar lo despierta;
- * se vuelve a dormir cuando pasaron unos segundos sin nada (las puertas,
- * los cajones y la cámara ya llegaron a su lugar).
- *
- * Antes de dormirse pide el cuadro final a toda nitidez (`onStill`): mientras
- * algo se mueve el 3D usa la resolución que el equipo aguanta fluido, y quieto
- * queda dibujado con la mejor que la pantalla puede mostrar.
- */
-const SLEEP_AFTER_MS = 2200;
-const SHARP_FRAMES_MS = 450;
-function Sleeper({ keepAwake, still, onStill }: { keepAwake: boolean; still: boolean; onStill: (still: boolean) => void }) {
-  const setFrameloop = useThree((s) => s.setFrameloop);
-  const get = useThree((s) => s.get);
-  const invalidate = useThree((s) => s.invalidate);
-  const element = useThree((s) => s.gl.domElement);
-  const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
-  const anim = useSceneAnim();
-  const state = useRef({ last: performance.now(), asleep: false, sharpAt: 0, sharpFrames: 0, still, seen: 0, quiet: 0 });
-  const wake = useRef(() => {});
-  wake.current = () => {
-    state.current.last = performance.now();
-    if (state.current.sharpAt) {
-      state.current.sharpAt = 0;
-      onStill(false);
-    }
-    if (state.current.asleep) {
-      state.current.asleep = false;
-      setFrameloop("always");
-    }
-    invalidate();
-  };
-  // cada vez que cambia algo de la escena (una opción, abrir, rayos X…) o el tamaño del visor,
-  // que hace volar la cámara a su nuevo encuadre
-  useEffect(() => {
-    // pasar al cuadro nítido (o volver) también redibuja este componente: eso no es un cambio
-    if (state.current.still !== still) state.current.still = still;
-    else wake.current();
-  });
-  const size = useThree((s) => s.size);
-  useEffect(() => wake.current(), [size.width, size.height]);
-  useEffect(() => {
-    // mover el mouse por encima sin apretar no cambia nada: no despierta
-    const on = (e?: Event) => {
-      if (e?.type === "pointermove" && !(e as PointerEvent).buttons) return;
-      wake.current();
-    };
-    // los toques llegan al contenedor del lienzo (ahí escuchan la cámara y la selección)
-    const host = element.parentElement?.parentElement ?? element;
-    const opts = { passive: true } as const;
-    for (const type of ["pointerdown", "pointermove", "wheel", "touchstart"] as const) host.addEventListener(type, on, opts);
-    window.addEventListener("scroll", on, opts);
-    window.addEventListener("keydown", on);
-    // volver a la pestaña o a la ventana: el navegador pudo haber dejado el lienzo a medio dibujar
-    const back = () => on();
-    document.addEventListener("visibilitychange", back);
-    window.addEventListener("focus", back);
-    window.addEventListener("pageshow", back);
-    const onControls = () => wake.current();
-    controls?.addEventListener("change", onControls);
-    // lo que termina de bajar (texturas, la foto del estudio, la decoración) también despierta
-    const manager = THREE.DefaultLoadingManager;
-    const prevLoad = manager.onLoad;
-    const prevProgress = manager.onProgress;
-    manager.onLoad = () => {
-      prevLoad?.();
-      on();
-    };
-    manager.onProgress = (...a) => {
-      prevProgress?.(...a);
-      on();
-    };
-    return () => {
-      for (const type of ["pointerdown", "pointermove", "wheel", "touchstart"] as const) host.removeEventListener(type, on);
-      window.removeEventListener("scroll", on);
-      window.removeEventListener("keydown", on);
-      document.removeEventListener("visibilitychange", back);
-      window.removeEventListener("focus", back);
-      window.removeEventListener("pageshow", back);
-      controls?.removeEventListener("change", onControls);
-      manager.onLoad = prevLoad;
-      manager.onProgress = prevProgress;
-    };
-  }, [element, controls]);
-  useEffect(() => {
-    if (keepAwake) wake.current();
-  }, [keepAwake]);
-  useFrame(() => {
-    const st = state.current;
-    // el lienzo puede volver a "always" desde afuera (al redibujarse el componente): se lee el real
-    if (get().frameloop !== "always") return;
-    st.asleep = false;
-    // mientras una pieza, una puerta o la cámara se mueven, no se duerme
-    const now = performance.now();
-    // además del tiempo, tienen que haber pasado unos cuadros quietos: en un equipo lento
-    // dos segundos pueden ser dos cuadros, y las sombras todavía se están acomodando
-    if (anim.activeAt !== st.seen) {
-      st.seen = anim.activeAt;
-      st.quiet = 0;
-    } else st.quiet++;
-    if (keepAwake || st.quiet < 8 || now - Math.max(st.last, anim.activeAt) < SLEEP_AFTER_MS) return;
-    if (!st.sharpAt) {
-      st.sharpAt = now;
-      st.sharpFrames = 0;
-      onStill(true);
-      return;
-    }
-    // el cuadro nítido tiene que haberse dibujado de verdad: en un equipo lento (o mientras
-    // todavía se decodifican texturas) 450 ms pueden no alcanzar para un solo cuadro, y el
-    // visor quedaba dormido con el dibujo a medio hacer, como si no hubiera terminado de cargar
-    st.sharpFrames++;
-    if (now - st.sharpAt < SHARP_FRAMES_MS || st.sharpFrames < 4) return;
-    st.asleep = true;
-    setFrameloop("demand");
-    // lo que termina de subir a la placa de video después de dormirse pide unos cuadros más
-    for (const ms of [500, 1600, 4000]) {
-      setTimeout(() => {
-        if (state.current.asleep) invalidate();
-      }, ms);
-    }
-  });
-  return null;
-}
+// el render a pedido (dormir cuando no hay nada que mover) vive en @umbral/render-kit: `Sleeper`
 
 /**
  * Girar la cámara no cambia las sombras: el mapa de sombras solo se vuelve a
@@ -945,28 +851,17 @@ function Mounted({ onMount }: { onMount: () => void }) {
   return null;
 }
 
-/** avisa afuera cuando el mueble ya se dibujó al menos un par de cuadros */
-function Drawn({ onDrawn }: { onDrawn?: () => void }) {
-  const frames = useRef(0);
-  const done = useRef(false);
-  useFrame(() => {
-    if (done.current || ++frames.current < 2) return;
-    done.current = true;
-    onDrawn?.();
-  });
-  return null;
-}
-
 /** lo más que se espera a las texturas antes de mostrar el mueble igual (con sus colores lisos) */
 const TEXTURE_WAIT_MS = 9000;
 
 /**
- * El mueble aparece recién con sus texturas y la luz del estudio ya bajadas:
- * nunca se ve un primer momento en colores lisos que después cambia. Recién
- * ahí arranca el armado de entrada (y el vuelo de la cámara), con el reloj de
- * la escena puesto en ese momento.
+ * El mueble se monta recién con sus texturas, la luz del estudio y el nivel de
+ * calidad ya decididos: nunca se ve un primer momento en colores lisos que
+ * después cambia, ni un cambio de calidad que recompila todo. Recién ahí
+ * arranca el armado de entrada (y el vuelo de la cámara), con el reloj de la
+ * escena puesto en ese momento.
  */
-function useTextureGate(anim: SceneAnim, intro: boolean) {
+function useTextureGate(anim: SceneAnim, intro: boolean, qualityReady: boolean) {
   const [envReady, setEnvReady] = useState(false);
   const [open, setOpen] = useState(false);
   const onEnv = useCallback(() => setEnvReady(true), []);
@@ -985,18 +880,161 @@ function useTextureGate(anim: SceneAnim, intro: boolean) {
     };
     const cap = setTimeout(go, TEXTURE_WAIT_MS);
     // las fotos del juego de materiales ya se pidieron al armarlo: se espera a que lleguen
-    if (envReady) void photosSettled().then(go);
+    if (envReady && qualityReady) void photosSettled().then(go);
     return () => {
       alive = false;
       clearTimeout(cap);
     };
     // anim es el mismo durante toda la vida de la escena
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [envReady, open]);
+  }, [envReady, qualityReady, open]);
   return { open, onEnv };
 }
 
-function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoOn: boolean; mobile: boolean; awake: boolean; still: boolean; onStill: (still: boolean) => void }) {
+/** todos los materiales de un juego (las superficies vienen de a dos, una por sentido de la veta) */
+function kitMaterials(kit: MaterialKit): THREE.Material[] {
+  const out: THREE.Material[] = [];
+  const add = (v: unknown) => {
+    if (v instanceof THREE.Material) out.push(v);
+    else if (v instanceof Map) v.forEach(add);
+    else if (v && typeof v === "object") Object.values(v).forEach(add);
+  };
+  Object.values(kit).forEach(add);
+  return out;
+}
+
+let plain: THREE.Material[] | null = null;
+/**
+ * Los materiales lisos de la ambientación (`tint:`, `gloss:` y `paint:` en
+ * PartNode): sin fotos, opacos, con o sin color por vértice. Su programa no
+ * depende del color ni del brillo, así que con uno de cada clase compilado (y
+ * vivo, para que el programa no se libere) cualquier objeto de decoración liso
+ * que aparezca después (al cambiar de terminación, de módulo o de medida) ya
+ * lo tiene hecho.
+ */
+function plainArchetypes(): THREE.Material[] {
+  plain ??= [new THREE.MeshStandardMaterial(), new THREE.MeshStandardMaterial({ vertexColors: true })];
+  return plain;
+}
+
+/** las texturas de cada parte del selector (ids de photo.ts), para precargarlas */
+const PRELOAD = {
+  // maderas y melaminas de todos los configuradores, y los metales de herrajes y patas
+  finishes: ["melamina", "metal-cepillado", "nogal", "roble"],
+  fabrics: ["tela-lino", "tela-pana", "tela-boucle", "tela-cuero"],
+  // ropa, alfombras, mármol y los muebles de la ambientación
+  decor: ["tela-lino", "tela-lana", "piedra", "nogal"],
+  ambient: ["pared", "piso-madera", "piso-pinotea", "piso-cemento", "piso-baldosa"],
+} satisfies Record<string, PhotoId[]>;
+const WEAVE_IDS = ["lino", "pana", "boucle", "cuero"];
+
+/**
+ * Juegos de materiales de las otras terminaciones, ya compilados. Se quedan
+ * vivos a propósito: un programa de shader se libera cuando se libera el
+ * último material que lo usa, y estos lo sostienen para cuando la persona
+ * elija esa terminación. Son materiales sin texturas propias (las fotos se
+ * comparten): pesan nada.
+ */
+const warmKits = new Map<string, MaterialKit>();
+
+/**
+ * Después de que el mueble se ve, cuando la página está libre: baja las
+ * texturas de las otras terminaciones, de las telas, de la decoración y (si
+ * el nivel lo permite) de los ambientes, las sube a la placa, y compila los
+ * materiales de cada terminación del selector. Pasar de roble a nogal después
+ * no baja nada ni compila nada en ese momento.
+ */
+function IdlePreload({ active, level, fabric, weave, body, door }: { active: boolean; level: QualityLevel; fabric?: string; weave?: string; body: string; door: string }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  // lo de la primera vez: los cambios de nivel o de terminación no rearman la cola
+  const first = useRef({ level, fabric, weave, body, door });
+  useEffect(() => {
+    if (!active) return;
+    const f = first.current;
+    const photos = preloadPlan(f.level, { finishes: PRELOAD.finishes, fabrics: f.fabric ? PRELOAD.fabrics : [], decor: PRELOAD.decor, ambient: PRELOAD.ambient }) as PhotoId[];
+    const upload = (id: PhotoId) => async () => {
+      const set = await photoSet(id);
+      await uploadTextures(gl, [set.map, set.normalMap, set.roughnessMap].filter((t): t is THREE.Texture => !!t));
+    };
+    const warm = (b: string, d: string, weaveId?: string) => async () => {
+      const key = `${b}|${d}|${f.fabric ?? ""}|${weaveId ?? f.weave ?? ""}`;
+      if (warmKits.has(key)) return;
+      const kit = createKit(b, d, f.fabric, weaveId ?? f.weave);
+      warmKits.set(key, kit);
+      // los mapas se ponen cuando se cumple la promesa de la foto (ya bajada): un turno después
+      await new Promise((r) => setTimeout(r, 0));
+      // con la luz de las tiras: cada juego tiene la suya y al cambiar de terminación la del juego
+      // anterior se libera; la de este juego guardado sostiene el programa
+      await compileMaterials(gl, [...kitMaterials(kit), washMaterial(kit)], camera, scene);
+    };
+    const tasks = [
+      ...photos.map(upload),
+      // cada terminación del catálogo, en el cuerpo y en los frentes
+      ...catalog.materials.map((m) => warm(m.id, m.id)),
+      // las combinaciones con lo que ya está elegido: cambiar solo el cuerpo o solo los frentes
+      ...catalog.materials.flatMap((m) => [warm(m.id, f.door), warm(f.body, m.id)]),
+      // con tapizado, cada tipo de tela
+      ...(f.fabric ? WEAVE_IDS.map((w) => warm(f.body, f.door, w)) : []),
+    ];
+    const t0 = performance.now();
+    return runWhenIdle(tasks, {
+      // para la medición: cuándo terminó de precargar todo
+      onDone: () => {
+        const w = window as unknown as { __medidaBench?: Record<string, unknown> };
+        w.__medidaBench = { ...(w.__medidaBench ?? {}), preload: { tasks: tasks.length, ms: Math.round(performance.now() - t0), at: performance.now() } };
+      },
+    });
+  }, [active, gl, scene, camera]);
+  return null;
+}
+
+/**
+ * El recuadro del módulo elegido (`SelectionBox`), invisible y siempre montado:
+ * así su material y el de sus aristas se compilan con todo lo demás al cargar
+ * y su programa sigue vivo cuando el recuadro real se desmonta. Sin esto, la
+ * primera vez que se abría la pestaña Interior se compilaban dos shaders en
+ * ese cuadro. No se dibuja (invisible no suma draw calls) ni es una pieza.
+ */
+function SelectionWarm() {
+  return (
+    <mesh visible={false} raycast={() => null} userData={{ fake: true }}>
+      <boxGeometry args={[1, 1, 1]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      <Edges color="#c06a26" lineWidth={1.8} renderOrder={5} transparent opacity={0.9} />
+    </mesh>
+  );
+}
+
+/** avisa afuera cuando el mueble ya se dibujó al menos un par de cuadros, y lo marca para la medición */
+function Ready({ onReady }: { onReady?: () => void }) {
+  const frames = useRef(0);
+  const done = useRef(false);
+  useFrame(() => {
+    if (done.current || ++frames.current < 2) return;
+    done.current = true;
+    const w = window as unknown as { __medidaBench?: Record<string, unknown> };
+    w.__medidaBench = { ...(w.__medidaBench ?? {}), readyAt: performance.now() };
+    onReady?.();
+  });
+  return null;
+}
+
+type ContentsProps = ViewerProps & {
+  qualityState: QualityState;
+  qualityReady: boolean;
+  bus: PhotoBus;
+  photoOn: boolean;
+  mobile: boolean;
+  awake: boolean;
+  still: boolean;
+  onStill: (still: boolean) => void;
+  onRevealed: () => void;
+  revealed: boolean;
+};
+
+function SceneContents(props: ContentsProps) {
   // las terminaciones propias de alguna hoja, en una clave estable: el juego de materiales solo cambia si cambian ellas
   const leafKey = [...new Set((props.config.leaves ?? []).map((l) => l?.material).filter((id): id is string => !!id))].sort().join(",");
   const kit = useMemo(
@@ -1007,8 +1045,29 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
   const { min, max } = props.assembly.bounds;
   const span = Math.max(max[0] - min[0], max[2] - min[2], max[1]);
   const anim = useSceneAnim();
-  const gate = useTextureGate(anim, props.intro !== false);
+  const gate = useTextureGate(anim, props.intro !== false, props.qualityReady);
   const fitInfo = useRef<FitInfo>({ dist: 0, height: 0, near: 0 });
+  // la distancia del último encuadre: los controles dejan alejarse al menos un poco más que eso
+  const [fitDist, setFitDist] = useState(0);
+  const onFit = useCallback((d: number) => setFitDist((prev) => (Math.abs(prev - d) < 0.01 ? prev : d)), []);
+  const settings = props.qualityState.settings;
+  // la sombra de apoyo nítida en los niveles alto y medio
+  const hq = props.qualityState.level !== "baja";
+  // precompilado: el mueble montado, sin que avance un cuadro, hasta tener todo compilado y subido
+  const [warm, setWarm] = useState(false);
+  // además de lo que ya está en la escena: todas las terminaciones del juego y la luz de las tiras
+  // (prender los LED de un mueble que no los tenía monta piezas con ese shader)
+  const extra = useCallback(() => [...kitMaterials(kit), washMaterial(kit), ...plainArchetypes()], [kit]);
+  const onWarm = useCallback((r: WarmupReport) => {
+    setWarm(true);
+    const w = window as unknown as { __medidaBench?: Record<string, unknown> };
+    w.__medidaBench = { ...(w.__medidaBench ?? {}), warmup: r };
+  }, []);
+  const { onReady, onRevealed } = props;
+  const ready = useCallback(() => {
+    onRevealed();
+    onReady?.();
+  }, [onReady, onRevealed]);
 
   return (
     <>
@@ -1019,16 +1078,21 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
         <Environment files={STUDIO_HDRI} />
         <Mounted onMount={gate.onEnv} />
       </Suspense>
-      <KeyLight span={span} shape={props.config.shape} rich={!!props.confine} />
-      {/* sombras de borde difuso, que se abren con la distancia, como bajo el softbox grande de un estudio */}
-      <SoftShadows size={25} samples={8} focus={0.55} />
-      {gate.open && <Wardrobe props={props} kit={kit} hq={props.hq} />}
-      {gate.open && <Drawn onDrawn={props.onReady} />}
+      <KeyLight span={span} shape={props.config.shape} rich={!!props.confine} mapSize={settings.shadowMapSize} />
+      {gate.open && <Wardrobe props={props} kit={kit} hq={hq} />}
+      <Warmup active={gate.open} extra={extra} onDone={onWarm} />
+      <SelectionWarm />
+      {warm && <Ready onReady={ready} />}
+      {/* lo que aparece después (la decoración, una tira de luz, un modelo que bajó) espera a su shader */}
+      <CompileGate enabled={warm && !props.photoOn} />
+      <IdlePreload active={props.revealed && !props.photoOn} level={props.qualityState.level} fabric={props.fabric} weave={props.weave} body={props.config.bodyMaterial} door={props.config.doorMaterial} />
       <ViewZoom zoom={props.zoom} visible={props.visible} fitInfo={fitInfo} />
       <ShadowGate />
       {/* el trazado de rayos, las capturas y la calidad fija necesitan cuadros sin parar */}
-      <Sleeper keepAwake={props.photoOn || props.awake || !!props.countFrames || !!props.sway} still={props.still} onStill={props.onStill} />
-      {gate.open && <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} fitInfo={fitInfo} />}
+      <Sleeper keepAwake={props.photoOn || props.awake || !!props.countFrames || !!props.sway} still={props.still} onStill={props.onStill} activeAt={() => anim.activeAt} />
+      {gate.open && <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} fitInfo={fitInfo} onFit={onFit} />}
+      {/* en los niveles que lo piden, la resolución baja un poco mientras la persona gira (ver `targetDpr`) */}
+      <RegressWhileDragging enabled={settings.regress} />
       <OrbitControls
         makeDefault
         enabled={props.orbit !== "none"}
@@ -1039,14 +1103,14 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
         rotateSpeed={0.75}
         zoomSpeed={0.8}
         minDistance={0.6}
-        maxDistance={props.confine ? 9 : 18}
+        maxDistance={Math.max(props.confine ? 9 : 18, fitDist * 1.15)}
         minPolarAngle={props.confine ? 0.5 : 0}
         maxPolarAngle={props.confine ? 1.52 : Math.PI}
         // contra una pared no se puede ir por detrás; lo suelto se rodea entero
         minAzimuthAngle={props.confine && wallsOf(props) !== "none" ? -1.05 : -Infinity}
         maxAzimuthAngle={props.confine && wallsOf(props) !== "none" ? 1.05 : Infinity}
       />
-      <Effects hq={props.hq} rich={!!props.confine} bus={props.bus} />
+      <Effects settings={settings} rich={!!props.confine} bus={props.bus} />
       <PhotoMode enabled={props.photoOn} bus={props.bus} onStatus={props.onPhoto} maxPixels={props.photoPixels ?? (props.mobile ? 5e5 : 1.4e6)} samples={props.photoSamples ?? (props.mobile ? 160 : 420)} />
       <Capturer captureRef={props.captureRef} countFrames={props.countFrames} bus={props.bus} />
       <DebugPerf assembly={props.assembly} />
@@ -1054,42 +1118,44 @@ function SceneContents(props: ViewerProps & { hq: boolean; bus: PhotoBus; photoO
   );
 }
 
-/**
- * Tope de resolución por cantidad de píxeles: en una pantalla Retina grande,
- * el doble de densidad son cuatro veces los píxeles y la oclusión y las
- * sombras suaves se calculan en cada uno. Con ~2,4 millones de píxeles el
- * mueble se ve nítido y el 3D anda fluido en una notebook.
- */
-function pixelCap(maxDpr: number): number {
-  if (typeof window === "undefined") return 1;
-  const area = Math.max(1, window.innerWidth * window.innerHeight);
-  return Math.max(1, Math.min(maxDpr, Math.sqrt(2.4e6 / area)));
-}
+/** la base de pruebas de detect-gpu, servida por el propio sitio (la copia el build a public/gpu) */
+const GPU_BENCHMARKS = "/gpu";
+/** cambia si cambia la tabla de niveles: lo recordado en el navegador deja de valer */
+const QUALITY_VERSION = "1";
+
+/** sombras de borde difuso, que se abren con la distancia, como bajo el softbox grande de un estudio */
+const SOFT_SHADOWS = { size: 25, samples: 8, focus: 0.55 };
 
 export default function Scene(props: ViewerProps) {
-  // ?calidad=baja fuerza el modo liviano, para equipos muy viejos;
-  // ?calidad=alta la deja fija arriba (para grabar videos cuadro a cuadro)
-  const [forced] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("calidad")));
-  const wanted = props.quality ?? forced;
-  const forcedLow = wanted === "baja";
-  const forcedHigh = wanted === "alta";
-  const [hq, setHq] = useState(!forcedLow);
+  // antes de que el lienzo compile su primer programa (ver @umbral/render-kit `installSoftShadows`)
+  useState(() => installSoftShadows(SOFT_SHADOWS));
+  // ?calidad=alta|media|baja fija el nivel: baja para equipos muy viejos, alta para grabar
+  // videos cuadro a cuadro (con la densidad de la pantalla y sin dormirse)
+  const [fromUrl] = useState(() => (typeof window === "undefined" ? null : parseLevel(new URLSearchParams(window.location.search).get("calidad"))));
+  const override = parseLevel(props.quality) ?? fromUrl;
+  const forcedLow = override === "baja";
+  const forcedHigh = override === "alta";
+  const overrideRef = useRef(override);
+  overrideRef.current = override;
+  // mientras se detecta la placa, "media"; el mueble no se monta hasta saberlo (ver useTextureGate)
+  const [auto, setAuto] = useState<{ level: QualityLevel; source: QualityState["source"]; detected: boolean }>({ level: "media", source: "default", detected: false });
+  const level = override ?? auto.level;
+  const quality = useMemo<QualityState>(() => ({ level, settings: QUALITY[level], source: override ? "override" : auto.source }), [level, override, auto.source]);
+  const qualityReady = !!override || auto.detected;
   const maxDpr = props.maxDpr ?? 2;
   // la calidad fija alta es para grabar: usa la densidad de la pantalla que la pide
-  const fixedDpr = forcedHigh && typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
-  const [dpr, setDpr] = useState(forcedLow || forcedHigh ? fixedDpr : Math.min(1.5, maxDpr, pixelCap(maxDpr)));
+  const fixedDpr = forcedHigh && typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : null;
   const intro = props.intro !== false;
   // quieto, el último cuadro se dibuja con la mejor nitidez que la pantalla muestra
   const [still, setStill] = useState(false);
   const stillRef = useRef(false);
   stillRef.current = still;
-  const sharpDpr = still && !forcedLow && !forcedHigh && typeof window !== "undefined" ? Math.max(dpr, Math.min(maxDpr, window.devicePixelRatio || 1, pixelCap(maxDpr))) : dpr;
-  // la calidad fijada puede cambiar con la escena ya andando
-  useEffect(() => {
-    if (!forcedLow && !forcedHigh) return;
-    setHq(forcedHigh);
-    setDpr(fixedDpr);
-  }, [forcedLow, forcedHigh, fixedDpr]);
+  // mientras se gira la cámara (performance.regress de react-three-fiber)
+  const [factor, setFactor] = useState(1);
+  const dpr = targetDpr({ settings: quality.settings, maxDpr, factor, still: still && !forcedLow && !forcedHigh, fixed: forcedLow ? 1 : fixedDpr });
+  // el 3D ya se ve: recién ahí mide el monitor de rendimiento (la carga y el precompilado no cuentan)
+  const [revealed, setRevealed] = useState(false);
+  const onRevealed = useCallback(() => setRevealed(true), []);
   const anim = useMemo<SceneAnim>(
     () => ({
       open: spring(),
@@ -1119,44 +1185,51 @@ export default function Scene(props: ViewerProps) {
   useEffect(() => {
     if (forcedHigh) (window as unknown as { __medidaAnim?: SceneAnim }).__medidaAnim = anim;
   }, [forcedHigh, anim]);
+  // la medición lee el nivel vigente
+  const detail = useRef<DetectedQuality | null>(null);
+  useEffect(() => {
+    const w = window as unknown as { __medidaBench?: Record<string, unknown> };
+    w.__medidaBench = { ...(w.__medidaBench ?? {}), quality: () => ({ level, source: quality.source, tier: detail.current?.tier ?? null, gpu: detail.current?.gpu ?? null, dpr }) };
+  }, [level, quality.source, dpr]);
+
+  const adapt = (dir: 1 | -1) => {
+    if (overrideRef.current || bus.busy) return;
+    // el cuadro final a toda nitidez es lento a propósito: esos cuadros no cuentan para bajar
+    if (dir < 0 && stillRef.current) return;
+    setAuto((a) => ({ ...a, level: stepLevel(a.level, dir), source: "adaptive" }));
+  };
 
   return (
     <SceneAnimContext.Provider value={anim}>
-      <Canvas
-        shadows="soft"
-        flat
-        dpr={sharpDpr}
-        frameloop={props.paused ? "never" : "always"}
-        gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
-        camera={{ position: [4, 3, 7], fov: 34, near: 0.05, far: 80 }}
-        // onReady llega desde adentro, cuando el mueble ya se dibujó con sus texturas (ver useTextureGate)
-        onCreated={({ gl }) => setCapable(photoCapable(gl))}
-      >
-        {/* la calidad baja sola si el equipo no llega a 60 cuadros */}
-        <PerformanceMonitor
-          onIncline={() => {
-            if (forcedLow || forcedHigh || bus.busy) return;
-            setHq(true);
-            setDpr(Math.min(maxDpr, window.devicePixelRatio, pixelCap(maxDpr)));
+      <QualityContext.Provider value={quality}>
+        <Canvas
+          shadows="soft"
+          flat
+          dpr={dpr}
+          frameloop={props.paused ? "never" : "always"}
+          gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
+          camera={{ position: [4, 3, 7], fov: 34, near: 0.05, far: 80 }}
+          performance={{ min: 0.6 }}
+          // onReady llega desde adentro, cuando el mueble ya se dibujó con todo compilado (ver Warmup)
+          onCreated={({ gl }) => {
+            setCapable(photoCapable(gl));
+            if (overrideRef.current) return;
+            void detectQuality({ benchmarksURL: GPU_BENCHMARKS, gl: gl.getContext(), version: QUALITY_VERSION }).then((r) => {
+              detail.current = r;
+              setAuto((a) => (a.detected ? a : { level: r.level, source: r.from === "fallback" ? "default" : "gpu", detected: true }));
+            });
           }}
-          onDecline={() => {
-            // el trazado usa la placa a propósito: esos cuadros lentos no cuentan
-            // (tampoco los del cuadro final a toda nitidez)
-            if (forcedHigh || bus.busy || stillRef.current) return;
-            setHq(false);
-            setDpr(1);
-          }}
-          flipflops={3}
-          onFallback={() => {
-            if (forcedHigh || bus.busy || stillRef.current) return;
-            setHq(false);
-            setDpr(1);
-          }}
-        />
-        <SceneAnimContext.Provider value={anim}>
-          <SceneContents {...props} hq={hq} bus={bus} photoOn={photoOn} mobile={mobile} awake={forcedHigh} still={still} onStill={setStill} />
-        </SceneAnimContext.Provider>
-      </Canvas>
+        >
+          {/* la calidad sube o baja sola según los cuadros por segundo, ya con el mueble a la vista */}
+          {revealed && !override && <PerformanceMonitor onIncline={() => adapt(1)} onDecline={() => adapt(-1)} flipflops={3} onFallback={() => adapt(-1)} />}
+          <RegressProbe onChange={setFactor} />
+          <SceneAnimContext.Provider value={anim}>
+            <QualityContext.Provider value={quality}>
+              <SceneContents {...props} qualityState={quality} qualityReady={qualityReady} bus={bus} photoOn={photoOn} mobile={mobile} awake={forcedHigh} still={still} onStill={setStill} revealed={revealed} onRevealed={onRevealed} />
+            </QualityContext.Provider>
+          </SceneAnimContext.Provider>
+        </Canvas>
+      </QualityContext.Provider>
     </SceneAnimContext.Provider>
   );
 }

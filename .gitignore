@@ -5,3 +5,6 @@ next-env.d.ts
 *.tsbuildinfo
 .env*
 .wrangler/
+
+# base de pruebas de detect-gpu: la copia el build desde node_modules (packages/render-kit/scripts)
+public/gpu/
