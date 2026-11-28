@@ -550,10 +550,22 @@ requiere adaptación. Los precios de la demo son de muestra
   teléfono), deja de calcular al llegar a la cantidad de pasadas y solo vuelve
   a pasar la imagen a pantalla cuando hay una pasada nueva. Mientras calcula,
   el medidor de rendimiento no baja la calidad por esos cuadros.
-- La calidad del 3D se adapta sola al equipo. `/demo/?calidad=baja` fuerza el
-  modo liviano y `?calidad=alta` deja todos los efectos (para grabar video; con
-  esa opción el 3D deja en `window.__medidaAnim` el estado de puertas, cajones
-  y luces).
+- La calidad del 3D tiene tres niveles (alta, media, baja) y arranca según la
+  placa de video (detect-gpu, con su base servida desde el propio sitio en
+  `/gpu/`); después se ajusta sola. `?calidad=alta|media|baja` la fuerza
+  (`alta` sirve para grabar video; con esa opción el 3D deja en
+  `window.__medidaAnim` el estado de puertas, cajones y luces).
+- El kit de render vive en `packages/render-kit` (lo genérico: niveles de
+  calidad, precompilado, precarga, foto mientras carga, encuadre, dormir el
+  render, contadores) y `packages/render-kit-interiors` (lo propio de muebles).
+  Cada uno tiene su README.
+- Las piezas se dibujan en tandas por material (`BatchedMesh`,
+  `src/components/viewer/batching.ts`): un placard en L de 10 módulos con
+  decoración pasa de 1444 a 153 draw calls en el cuadro más cargado, contando
+  sombras y post-procesado. `?tandas=0` dibuja una malla por pieza, como antes,
+  para comparar.
+- Mientras se arma el 3D se ve la foto del producto, con un fundido de 300 ms.
+- Mediciones: `docs/rendimiento/fase-0.md` y `fase-1.md`.
 
 ## Cómo se corre
 
