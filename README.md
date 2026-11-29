@@ -236,8 +236,10 @@ tiempo. Está en `useScrollShrink` (`src/components/controls.tsx`).
   --solo-ktx2` las rearma sin bajar nada; usa `ktx2-encoder`, en WebAssembly).
   El navegador las transcodifica en un hilo aparte al formato comprimido de su
   placa (BC7, ASTC o ETC): ocupan de 4 a 8 veces menos memoria de video que un
-  WebP descomprimido y subirlas no traba el cuadro. Bajan más que el WebP
-  (ver `docs/rendimiento/fase-2-materiales.md`). El transcodificador lo copia
+  WebP descomprimido y subirlas no traba el cuadro. Pesan algo más que el
+  WebP (3,9 MB contra 3,3 MB en total; ver
+  `docs/rendimiento/fase-2-materiales.md`); las de la decoración se piden
+  recién cuando el mueble ya se ve (`photoSetLater`). El transcodificador lo copia
   el build de three a `public/basis/` (`scripts/copy-basis.mjs`): no se usa
   CDN. Si el KTX2 no se puede leer se baja el WebP, que sigue en
   `public/tex/`; `?texturas=webp` lo fuerza, para comparar.
