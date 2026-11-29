@@ -394,6 +394,11 @@ export function RoomDecor({ items, furniture }: { items: AmbientItem[]; furnitur
   const shown = useMemo(() => ambientForDensity(items, quality.settings.decorDensity), [items, quality.settings.decorDensity]);
   const segments = quality.level === "alta" ? 48 : quality.level === "media" ? 32 : 20;
   const lowPoly = quality.level === "baja";
+  // para la herramienta de mediciones: con qué nivel y cuánto del ambiente se muestra
+  useEffect(() => {
+    const w = window as unknown as { __medidaBench?: Record<string, unknown> };
+    w.__medidaBench = { ...(w.__medidaBench ?? {}), ambient: { level: quality.level, planned: items.length, shown: shown.map((i) => i.kind) } };
+  }, [quality.level, items.length, shown]);
   const mats = useMemo(makeMaterials, []);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
 
@@ -450,7 +455,7 @@ export function RoomDecor({ items, furniture }: { items: AmbientItem[]; furnitur
   });
 
   return (
-    <group ref={root} userData={{ noContact: true }}>
+    <group ref={root} userData={{ noContact: true, ambient: true }}>
       {shown.map((it) => (
         <group
           key={it.id}
