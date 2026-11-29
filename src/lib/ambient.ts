@@ -42,7 +42,7 @@ export function ambientOf(family: string, values?: Record<string, unknown>): Amb
  * (lo mismo que dibuja `Room`). Armada ("Piso y paredes") la pared es más
  * ancha: de tres cuartos no se le ve la punta, y entra lo que se agrega.
  */
-export const ROOM = { wallHeight: 2900, margin: 1500, minWall: 5800, furnishedMargin: 2600, furnishedMinWall: 9000 } as const;
+export const ROOM = { wallHeight: 2900, margin: 1500, minWall: 5800, furnishedMargin: 3000, furnishedMinWall: 12000 } as const;
 
 export type Walls = "none" | "back" | "l-left" | "l-right";
 

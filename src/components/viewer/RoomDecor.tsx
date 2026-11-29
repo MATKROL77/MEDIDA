@@ -23,7 +23,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 import { useQuality } from "@umbral/render-kit";
-import { ambientForDensity, blocks, type AmbientItem, type Box } from "@umbral/render-kit-interiors";
+import { blocks, type AmbientItem, type Box } from "@umbral/render-kit-interiors";
 
 import { useSceneAnim } from "./anim";
 import { loadModel, MM } from "./PartNode";
@@ -386,19 +386,20 @@ function targetsOf(b: Box): THREE.Vector3[] {
  * El ambiente armado. `items`: todo lo planeado (en mm); `furniture`: las
  * cajas del mueble (mm), para no taparlo nunca.
  */
-export function RoomDecor({ items, furniture }: { items: AmbientItem[]; furniture: Box[] }) {
+export function RoomDecor({ items, planned, furniture }: { items: AmbientItem[]; planned: number; furniture: Box[] }) {
   const anim = useSceneAnim();
   const quality = useQuality();
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
-  const shown = useMemo(() => ambientForDensity(items, quality.settings.decorDensity), [items, quality.settings.decorDensity]);
+  // ya viene recortado por la calidad (ver Room)
+  const shown = items;
   const segments = quality.level === "alta" ? 48 : quality.level === "media" ? 32 : 20;
   const lowPoly = quality.level === "baja";
   // para la herramienta de mediciones: con qué nivel y cuánto del ambiente se muestra
   useEffect(() => {
     const w = window as unknown as { __medidaBench?: Record<string, unknown> };
-    w.__medidaBench = { ...(w.__medidaBench ?? {}), ambient: { level: quality.level, planned: items.length, shown: shown.map((i) => i.kind) } };
-  }, [quality.level, items.length, shown]);
+    w.__medidaBench = { ...(w.__medidaBench ?? {}), ambient: { level: quality.level, planned, shown: shown.map((i) => i.kind) } };
+  }, [quality.level, planned, shown]);
   const mats = useMemo(makeMaterials, []);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
 

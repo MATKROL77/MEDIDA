@@ -65,8 +65,9 @@ discute.
 
 Todo a medida real, en mm, para que el mueble se lea a escala:
 
-- Pared: 2,90 m de alto; el tabique sobra 1,50 m a cada lado del mueble y
-  mide al menos 5,80 m.
+- Pared: 2,90 m de alto; en el ambiente armado sobra 3 m a cada lado del
+  mueble y mide al menos 12 m (de tres cuartos no se le ve la punta: termina
+  donde el piso ya se perdió en el fondo).
 - Planta grande: 1,35 m (la maceta con la planta, escaneada).
 - Lámpara de pie: 1,56 m, pantalla de 42 cm.
 - Banqueta: 1,00 × 0,44 × 0,38 m.
