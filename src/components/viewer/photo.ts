@@ -150,7 +150,34 @@ export function photoSet(id: PhotoId): Promise<PhotoSet> {
  * un primer momento en colores lisos.
  */
 export function photosSettled(): Promise<void> {
-  return Promise.allSettled([...sets.values()]).then(() => undefined);
+  const done = Promise.allSettled([...sets.values()]).then(() => undefined);
+  // lo que se pidió para después (la decoración) arranca cuando el mueble ya está a la vista
+  void done.then(() => setTimeout(releaseLater, LATER_DELAY_MS));
+  return done;
+}
+
+/**
+ * Las texturas de la decoración (la ropa del placard, la ropa de cama, los
+ * almohadones de adorno, las alfombras) no hacen falta para ver el mueble:
+ * se piden recién cuando el mueble ya apareció (cuando se cumple el primer
+ * `photosSettled`, más un respiro), y mientras tanto esas piezas se ven con su
+ * color liso. Así lo que baja hasta que aparece el mueble es solo lo del
+ * mueble. Si nadie espera las fotos (otra pantalla), arrancan igual a los
+ * pocos segundos del primer pedido.
+ */
+const LATER_DELAY_MS = 600;
+const LATER_FALLBACK_MS = 8000;
+let releaseLater: () => void = () => {};
+let laterFallback = false;
+const later: Promise<void> = typeof window === "undefined" ? Promise.resolve() : new Promise((r) => (releaseLater = r));
+
+/** como `photoSet`, pero para lo que puede esperar a que el mueble ya se vea */
+export function photoSetLater(id: PhotoId): Promise<PhotoSet> {
+  if (!laterFallback && typeof window !== "undefined") {
+    laterFallback = true;
+    setTimeout(releaseLater, LATER_FALLBACK_MS);
+  }
+  return sets.has(id) ? photoSet(id) : later.then(() => photoSet(id));
 }
 
 /**
@@ -259,14 +286,43 @@ export function boxMapped<T extends THREE.Material>(material: T): T {
 }
 
 /**
+ * Texturas de un píxel que no cambian nada (blanco, relieve plano, rugosidad
+ * entera): las lleva un material que espera su foto para después, así su
+ * programa ya se compila con los mapas puestos y cambiar el píxel por la foto
+ * no compila nada en el momento en que llega.
+ */
+const blanks: Partial<Record<"map" | "normalMap" | "roughnessMap", THREE.DataTexture>> = {};
+function blank(slot: "map" | "normalMap" | "roughnessMap"): THREE.DataTexture {
+  let t = blanks[slot];
+  if (!t) {
+    const px = slot === "normalMap" ? [128, 128, 255, 255] : [255, 255, 255, 255];
+    t = blanks[slot] = new THREE.DataTexture(new Uint8Array(px), 1, 1);
+    if (slot === "map") t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+  }
+  return t;
+}
+
+/**
  * Le pone a un material los mapas de una foto cuando terminan de bajar. Hasta
  * entonces se ve con su color liso, que ya es el del catálogo.
+ *
+ * `later`: la foto puede esperar a que el mueble ya se vea (ver
+ * `photoSetLater`); mientras tanto el material lleva los píxeles neutros de
+ * `blank`. `noMap`: solo el relieve y la rugosidad, sin el color de la foto
+ * (una camisa lisa: de lejos el grano del color se ve como motas).
  */
-export function dressWith<T extends THREE.MeshStandardMaterial>(material: T, id: PhotoId, opts: { tint?: THREE.Color; normalScale?: number; roughness?: number; project?: boolean } = {}): T {
+export function dressWith<T extends THREE.MeshStandardMaterial>(material: T, id: PhotoId, opts: { tint?: THREE.Color; normalScale?: number; roughness?: number; project?: boolean; later?: boolean; noMap?: boolean } = {}): T {
   if (opts.project) boxMapped(material);
-  photoSet(id)
+  if (opts.later && !sets.has(id)) {
+    const maps = PHOTOS[id].maps;
+    if (maps.includes("color") && !opts.noMap) material.map = blank("map");
+    if (maps.includes("normal")) material.normalMap = blank("normalMap");
+    if (maps.includes("roughness")) material.roughnessMap = blank("roughnessMap");
+  }
+  (opts.later ? photoSetLater(id) : photoSet(id))
     .then((set) => {
-      if (set.map) material.map = set.map;
+      if (set.map && !opts.noMap) material.map = set.map;
       if (set.normalMap) {
         material.normalMap = set.normalMap;
         material.normalScale.setScalar(opts.normalScale ?? 1);
@@ -278,7 +334,7 @@ export function dressWith<T extends THREE.MeshStandardMaterial>(material: T, id:
       version++;
     })
     .catch(() => {
-      // sin la foto queda el color liso
+      // sin la foto queda el color liso (con los píxeles neutros, que no cambian nada)
     });
   return material;
 }
