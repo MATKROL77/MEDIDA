@@ -5,12 +5,11 @@ import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
 import type { Part } from "@/lib/assembly";
 
 import { BOUNCY, clampDt, doorProgress, FIRM, FLY, spring, springFor, SpringVec, step, useSceneAnim } from "./anim";
+import { useDecorModel } from "./decorModels";
 import { buildGarment, garmentKey } from "./garments";
 import { touch, type BatchAs } from "./batching";
 import { stripOrientation, stripShape, updateWashGeometry, washMaterial } from "./ledWash";
@@ -761,66 +760,13 @@ function arcGeometry(part: Part): THREE.BufferGeometry {
   return merged;
 }
 
-const gltf = typeof window === "undefined" ? null : new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const models = new Map<string, Promise<THREE.Object3D>>();
-
-/** un objeto de ambientación (public/models): se baja una vez y cada uso es una copia que comparte geometría y texturas */
-function loadModel(id: string): Promise<THREE.Object3D> {
-  let p = models.get(id);
-  if (!p) {
-    p = gltf!.loadAsync(`/models/${id}.glb`).then((g) => {
-      g.scene.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh) {
-          m.castShadow = true;
-          m.receiveShadow = true;
-          // la geometría viene comprimida en enteros (meshopt): el modo foto solo lee números comunes
-          for (const [name, attr] of Object.entries(m.geometry.attributes)) {
-            const a = attr as THREE.BufferAttribute;
-            if (a.array instanceof Float32Array && !a.normalized) continue;
-            const out = new Float32Array(a.count * a.itemSize);
-            for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
-            m.geometry.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
-          }
-        }
-      });
-      return g.scene;
-    });
-    p.catch(() => models.delete(id));
-    models.set(id, p);
-  }
-  return p;
-}
-
 /**
  * Un objeto escaneado, apoyado en la base de su caja y centrado en ella, a su
  * medida real (si la caja es más chica, se achica entero, sin deformarse).
+ * Primero llega su versión liviana y después la definitiva (ver decorModels.ts).
  */
 function DecorModel({ id, size }: { id: string; size: number[] }) {
-  const [object, setObject] = useState<THREE.Object3D | null>(null);
-  useEffect(() => {
-    let alive = true;
-    loadModel(id)
-      .then((scene) => {
-        if (!alive) return;
-        const copy = scene.clone(true);
-        const box = new THREE.Box3().setFromObject(copy);
-        const dims = box.getSize(new THREE.Vector3());
-        const k = Math.min((size[0] * MM) / dims.x, (size[1] * MM) / dims.y, (size[2] * MM) / dims.z, 1.0001);
-        copy.scale.setScalar(k);
-        const fitted = new THREE.Box3().setFromObject(copy);
-        const center = fitted.getCenter(new THREE.Vector3());
-        copy.position.set(-center.x, -fitted.min.y - (size[1] * MM) / 2, -center.z);
-        setObject(copy);
-      })
-      .catch(() => {
-        // sin el modelo no se dibuja nada: es ambientación
-      });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, size[0], size[1], size[2]]);
+  const object = useDecorModel(id, size);
   return object ? <primitive object={object} /> : null;
 }
 

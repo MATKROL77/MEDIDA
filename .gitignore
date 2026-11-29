@@ -8,3 +8,6 @@ next-env.d.ts
 
 # base de pruebas de detect-gpu: la copia el build desde node_modules (packages/render-kit/scripts)
 public/gpu/
+
+# originales de los modelos de ambientación: los baja `npm run models:fetch` (ver docs/model-spec.md)
+public/models/src/

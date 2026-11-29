@@ -1,6 +1,6 @@
 /**
  * Medida real (ancho, alto, profundidad, en mm) de cada objeto de ambientación
- * de public/models/. Lo escribe scripts/models.mjs: no editar a mano.
+ * de public/models/. Lo escribe scripts/models/build.mjs: no editar a mano.
  */
 export const DECOR_MODELS = {
   "jarron": [

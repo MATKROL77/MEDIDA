@@ -1,0 +1,2 @@
+# los originales de los modelos (public/models/src) no se publican: son la materia prima de npm run models:build
+models/src

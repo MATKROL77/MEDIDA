@@ -1,7 +1,7 @@
 # Objetos de ambientación
 
 Todos son de [Poly Haven](https://polyhaven.com), con licencia CC0 (dominio público).
-Los prepara `scripts/models.mjs`.
+Los baja `scripts/models/fetch.mjs` y los prepara `scripts/models/build.mjs` (ver docs/model-spec.md).
 
 | Archivo | Modelo | Autor |
 | --- | --- | --- |

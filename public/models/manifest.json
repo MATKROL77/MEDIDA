@@ -1,0 +1,136 @@
+{
+  "models": {
+    "jarron": {
+      "original": 10296,
+      "lod0": {
+        "triangles": 9809,
+        "bytes": 106120
+      },
+      "lod1": {
+        "triangles": 1276,
+        "bytes": 21284
+      }
+    },
+    "jarron-alto": {
+      "original": 11136,
+      "lod0": {
+        "triangles": 6616,
+        "bytes": 133912
+      },
+      "lod1": {
+        "triangles": 1391,
+        "bytes": 25800
+      }
+    },
+    "jarron-antiguo": {
+      "original": 9408,
+      "lod0": {
+        "triangles": 8936,
+        "bytes": 122900
+      },
+      "lod1": {
+        "triangles": 1176,
+        "bytes": 20672
+      }
+    },
+    "jarron-bronce": {
+      "original": 2760,
+      "lod0": {
+        "triangles": 2690,
+        "bytes": 79648
+      },
+      "lod1": {
+        "triangles": 344,
+        "bytes": 13224
+      }
+    },
+    "libros": {
+      "original": 67306,
+      "lod0": {
+        "triangles": 39988,
+        "bytes": 605828
+      },
+      "lod1": {
+        "triangles": 21415,
+        "bytes": 381788
+      }
+    },
+    "planta": {
+      "original": 69806,
+      "lod0": {
+        "triangles": 30085,
+        "bytes": 471180
+      },
+      "lod1": {
+        "triangles": 4753,
+        "bytes": 108540
+      }
+    },
+    "suculenta": {
+      "original": 8929,
+      "lod0": {
+        "triangles": 8798,
+        "bytes": 218788
+      },
+      "lod1": {
+        "triangles": 1714,
+        "bytes": 40728
+      }
+    },
+    "almohadones": {
+      "original": 6362,
+      "lod0": {
+        "triangles": 6358,
+        "bytes": 240372
+      },
+      "lod1": {
+        "triangles": 794,
+        "bytes": 28632
+      }
+    },
+    "cuenco": {
+      "original": 14122,
+      "lod0": {
+        "triangles": 14042,
+        "bytes": 183756
+      },
+      "lod1": {
+        "triangles": 1764,
+        "bytes": 26792
+      }
+    },
+    "portarretrato": {
+      "original": 1634,
+      "lod0": {
+        "triangles": 1561,
+        "bytes": 65788
+      },
+      "lod1": {
+        "triangles": 215,
+        "bytes": 16208
+      }
+    },
+    "lampara-colgante": {
+      "original": 5602,
+      "lod0": {
+        "triangles": 5446,
+        "bytes": 99644
+      },
+      "lod1": {
+        "triangles": 884,
+        "bytes": 21812
+      }
+    }
+  },
+  "budget": {
+    "lod0": {
+      "triangles": 30000,
+      "texture": 512
+    },
+    "lod1": {
+      "triangles": 2500,
+      "ratio": 0.125,
+      "texture": 128
+    }
+  }
+}
