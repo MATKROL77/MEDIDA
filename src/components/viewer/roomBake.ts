@@ -34,7 +34,7 @@ const meters = (b: Box): AABB => ({ min: [b.min[0] * MM, b.min[1] * MM, b.min[2]
 
 /** lo que tapa de cada cosa agregada: de la planta, la maceta; de la lámpara, el pie y la pantalla */
 function itemOccluders(it: AmbientItem): AABB[] {
-  const [x, y, z] = it.position.map((v) => v * MM);
+  const [x, , z] = it.position.map((v) => v * MM);
   const [w, h, d] = it.size.map((v) => v * MM);
   const cx = x + w / 2;
   const cz = z + d / 2;
@@ -46,9 +46,8 @@ function itemOccluders(it: AmbientItem): AABB[] {
       return [at(0.3, 0, 0.025), at(0.4, h - 0.32, h)];
     case "banqueta":
       return [at(w, h - 0.13, h, d)];
-    case "cuadro":
-    case "colgante":
-      return [{ min: [x, y, z], max: [x + w, y + h, z + d] }];
+    // el cuadro (3 cm contra la pared) y el colgante (lejos de todo) no oscurecen: la sombra
+    // del cuadro la da la luz principal
     default:
       return [];
   }

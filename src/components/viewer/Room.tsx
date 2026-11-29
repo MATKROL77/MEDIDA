@@ -5,8 +5,9 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 import type { Assembly } from "@/lib/assembly";
-import { ambientPlan, contentBoxes, ROOM, type AmbientSpec } from "@/lib/ambient";
-import type { AmbientItem, Box } from "@umbral/render-kit-interiors";
+import { ambientPlan, contentBoxes, ROOM, wallSpanOf, type AmbientSpec } from "@/lib/ambient";
+import { useQuality } from "@umbral/render-kit";
+import { ambientForDensity, type AmbientItem, type Box } from "@umbral/render-kit-interiors";
 
 import { clampDt, SOFT, SpringVec, useSceneAnim } from "./anim";
 export { WALL_COLORS } from "./constants";
@@ -157,8 +158,6 @@ const WALL_HEIGHT = ROOM.wallHeight;
 const WALL_THICK = 110;
 /** cuánto sobra el tabique a cada lado del mueble */
 const WALL_MARGIN = ROOM.margin;
-/** el tabique más angosto que se dibuja (mm) */
-const MIN_WALL = ROOM.minWall;
 /** el zócalo: una tabla pintada al pie de la pared, que es lo que la hace pared y no un panel */
 const SKIRT_HEIGHT = 80;
 const SKIRT_THICK = 14;
@@ -290,13 +289,8 @@ export function Room({ min, max, walls, wall, floor, tone, assembly, ambient, fu
   const left = walls === "l-left";
   const right = walls === "l-right";
   // con un mueble chico (una mesa de luz) el tabique no puede quedar angosto: se le ve el borde
-  const middle = (min[0] + max[0]) / 2;
-  const target = [
-    left ? min[0] : Math.min(min[0] - WALL_MARGIN, middle - MIN_WALL / 2),
-    right ? max[0] : Math.max(max[0] + WALL_MARGIN, middle + MIN_WALL / 2),
-    min[2],
-    max[2] + WALL_MARGIN,
-  ];
+  // (y en el ambiente armado, más ancho todavía: ver `wallSpanOf`)
+  const target = [...wallSpanOf(min, max, walls, !!furnished), min[2], max[2] + WALL_MARGIN];
   const sv = useRef(new SpringVec(target));
   sv.current.set(target);
 
@@ -351,7 +345,10 @@ export function Room({ min, max, walls, wall, floor, tone, assembly, ambient, fu
 
   // el ambiente armado: qué va y dónde, y las cajas del mueble (para no taparlo y para la oclusión)
   const content = useMemo(() => (assembly ? contentBoxes(assembly) : { furniture: [] as Box[], decor: [] as Box[] }), [assembly]);
-  const items = useMemo<AmbientItem[]>(() => (assembly && ambient && furnished ? ambientPlan(assembly, ambient, walls) : []), [assembly, ambient, furnished, walls]);
+  const planned = useMemo<AmbientItem[]>(() => (assembly && ambient && furnished ? ambientPlan(assembly, ambient, walls) : []), [assembly, ambient, furnished, walls]);
+  // lo que se muestra según la calidad: lo mismo se dibuja y se hornea (lo que no está no oscurece)
+  const density = useQuality().settings.decorDensity;
+  const items = useMemo(() => ambientForDensity(planned, density), [planned, density]);
   const target0 = target.join(":");
   const bakeAO = useRoomBake({ mats, target, key: target0, walls, content, items, ready: walls !== "none", floorSize: FLOOR_SIZE });
 
@@ -536,7 +533,7 @@ export function Room({ min, max, walls, wall, floor, tone, assembly, ambient, fu
       <mesh ref={rightSkirt} material={mats.skirt} receiveShadow castShadow>
         <boxGeometry args={[1, 1, 1]} />
       </mesh>
-      {items.length > 0 && <RoomDecor items={items} furniture={content.furniture} />}
+      {items.length > 0 && <RoomDecor items={items} planned={planned.length} furniture={content.furniture} />}
     </group>
   );
 }

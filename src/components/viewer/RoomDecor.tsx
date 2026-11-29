@@ -23,7 +23,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 import { useQuality } from "@umbral/render-kit";
-import { ambientForDensity, blocks, type AmbientItem, type Box } from "@umbral/render-kit-interiors";
+import { blocks, type AmbientItem, type Box } from "@umbral/render-kit-interiors";
 
 import { useSceneAnim } from "./anim";
 import { loadModel, MM } from "./PartNode";
@@ -58,25 +58,33 @@ const RUGS = [
   { base: "#d3cbbd", band: "#a89a86", stripes: 0 },
   { base: "#bcb1a1", band: "#9d9080", stripes: 7 },
 ] as const;
-const JUTE = { base: "#bba886", dark: "#9c8762" };
+const JUTE = { base: "#c2b08f", dark: "#8f7b5a" };
 
 function rugTexture(variant: number): THREE.CanvasTexture {
   return canvasTexture(512, 512, (ctx, w, h) => {
     if (variant === 1) {
-      // yute: una trama de cestería, en bandas
+      // yute: una cestería fina y pareja, que de lejos se lee como un tono liso con textura
       ctx.fillStyle = JUTE.base;
       ctx.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 4)
-        for (let x = 0; x < w; x += 4) {
-          const k = ((x >> 3) + (y >> 3)) % 2;
-          ctx.fillStyle = k ? JUTE.dark : JUTE.base;
-          ctx.globalAlpha = 0.18 + 0.2 * noise(x * 7 + y * 131);
-          ctx.fillRect(x, y, k ? 4 : 3, k ? 3 : 4);
+      const img = ctx.getImageData(0, 0, w, h);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          // hilos de 3 px que se cruzan en damero de 6: apenas más oscuros donde pasa uno por debajo
+          const under = ((x / 6) | 0) % 2 === ((y / 6) | 0) % 2;
+          const thread = under ? Math.abs((x % 6) - 2.5) : Math.abs((y % 6) - 2.5);
+          const n = -thread * 2.2 + (noise(x * 13 + y * 7919) - 0.5) * 10 + (noise((x >> 4) * 31 + (y >> 4) * 977) - 0.5) * 6;
+          const i = (y * w + x) * 4;
+          img.data[i] += n;
+          img.data[i + 1] += n;
+          img.data[i + 2] += n * 0.9;
         }
-      ctx.globalAlpha = 1;
+      ctx.putImageData(img, 0, 0);
+      // el ribete de algodón, angosto
       ctx.strokeStyle = JUTE.dark;
-      ctx.lineWidth = 10;
-      ctx.strokeRect(14, 14, w - 28, h - 28);
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(9, 9, w - 18, h - 18);
+      ctx.globalAlpha = 1;
       return;
     }
     const r = RUGS[variant] ?? RUGS[0];
@@ -378,14 +386,20 @@ function targetsOf(b: Box): THREE.Vector3[] {
  * El ambiente armado. `items`: todo lo planeado (en mm); `furniture`: las
  * cajas del mueble (mm), para no taparlo nunca.
  */
-export function RoomDecor({ items, furniture }: { items: AmbientItem[]; furniture: Box[] }) {
+export function RoomDecor({ items, planned, furniture }: { items: AmbientItem[]; planned: number; furniture: Box[] }) {
   const anim = useSceneAnim();
   const quality = useQuality();
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
-  const shown = useMemo(() => ambientForDensity(items, quality.settings.decorDensity), [items, quality.settings.decorDensity]);
+  // ya viene recortado por la calidad (ver Room)
+  const shown = items;
   const segments = quality.level === "alta" ? 48 : quality.level === "media" ? 32 : 20;
   const lowPoly = quality.level === "baja";
+  // para la herramienta de mediciones: con qué nivel y cuánto del ambiente se muestra
+  useEffect(() => {
+    const w = window as unknown as { __medidaBench?: Record<string, unknown> };
+    w.__medidaBench = { ...(w.__medidaBench ?? {}), ambient: { level: quality.level, planned, shown: shown.map((i) => i.kind) } };
+  }, [quality.level, planned, shown]);
   const mats = useMemo(makeMaterials, []);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
 
@@ -395,8 +409,9 @@ export function RoomDecor({ items, furniture }: { items: AmbientItem[]; furnitur
   const boxes = useMemo(
     () =>
       shown.map((it) => {
-        const s = 0.04;
-        return { id: it.id, flat: it.kind === "alfombra", box: { min: [it.position[0] * MM + s, it.position[1] * MM + s, it.position[2] * MM + s], max: [(it.position[0] + it.size[0]) * MM - s, (it.position[1] + it.size[1]) * MM - s, (it.position[2] + it.size[2]) * MM - s] } as Box };
+        // (un cuadro mide 3 cm de espesor: se achica cada lado como mucho un cuarto)
+        const s = it.size.map((v) => Math.min(0.04, (v * MM) / 4));
+        return { id: it.id, flat: it.kind === "alfombra", box: { min: [0, 1, 2].map((k) => it.position[k] * MM + s[k]), max: [0, 1, 2].map((k) => (it.position[k] + it.size[k]) * MM - s[k]) } as Box };
       }),
     [shown],
   );
@@ -441,7 +456,7 @@ export function RoomDecor({ items, furniture }: { items: AmbientItem[]; furnitur
   });
 
   return (
-    <group ref={root} userData={{ noContact: true }}>
+    <group ref={root} userData={{ noContact: true, ambient: true }}>
       {shown.map((it) => (
         <group
           key={it.id}

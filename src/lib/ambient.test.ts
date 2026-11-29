@@ -46,7 +46,7 @@ test("lo que se agrega al ambiente no se mete en el mueble ni pasa por delante, 
     const items = ambientPlan(c.assembly, c.ambient, c.walls);
     assert.ok(items.length >= 2, `${c.name}: el ambiente quedó vacío`);
     const room = c.assembly.room ?? c.assembly.bounds;
-    const [l, r] = wallSpanOf(room.min, room.max, c.walls);
+    const [l, r] = wallSpanOf(room.min, room.max, c.walls, true);
     const { furniture, decor } = contentBoxes(c.assembly);
     for (const it of items) {
       const b = { min: it.position, max: [it.position[0] + it.size[0], it.position[1] + it.size[1], it.position[2] + it.size[2]] as [number, number, number] };

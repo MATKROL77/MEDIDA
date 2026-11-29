@@ -37,15 +37,21 @@ export function ambientOf(family: string, values?: Record<string, unknown>): Amb
   return { id: BY_FAMILY[family] ?? "dormitorio" };
 }
 
-/** la habitación: el alto de las paredes y cuánto sobra el tabique a cada lado (lo mismo que dibuja `Room`) */
-export const ROOM = { wallHeight: 2900, margin: 1500, minWall: 5800 } as const;
+/**
+ * La habitación: el alto de las paredes y cuánto sobra el tabique a cada lado
+ * (lo mismo que dibuja `Room`). Armada ("Piso y paredes") la pared es más
+ * ancha: de tres cuartos no se le ve la punta, y entra lo que se agrega.
+ */
+export const ROOM = { wallHeight: 2900, margin: 1500, minWall: 5800, furnishedMargin: 3000, furnishedMinWall: 12000 } as const;
 
 export type Walls = "none" | "back" | "l-left" | "l-right";
 
-/** de dónde a dónde va la pared de atrás, a lo ancho (mm) */
-export function wallSpanOf(min: readonly number[], max: readonly number[], walls: Walls): [number, number] {
+/** de dónde a dónde va la pared de atrás, a lo ancho (mm); `furnished`, en el ambiente armado */
+export function wallSpanOf(min: readonly number[], max: readonly number[], walls: Walls, furnished = false): [number, number] {
   const middle = (min[0] + max[0]) / 2;
-  return [walls === "l-left" ? min[0] : Math.min(min[0] - ROOM.margin, middle - ROOM.minWall / 2), walls === "l-right" ? max[0] : Math.max(max[0] + ROOM.margin, middle + ROOM.minWall / 2)];
+  const margin = furnished ? ROOM.furnishedMargin : ROOM.margin;
+  const least = furnished ? ROOM.furnishedMinWall : ROOM.minWall;
+  return [walls === "l-left" ? min[0] : Math.min(min[0] - margin, middle - least / 2), walls === "l-right" ? max[0] : Math.max(max[0] + margin, middle + least / 2)];
 }
 
 /** la caja de una pieza en el ambiente (los tramos de una L van girados) */
@@ -101,7 +107,7 @@ export function ambientPlan(assembly: Assembly, ambient: AmbientSpec, walls: Wal
     content,
     walls,
     wallZ: room.min[2],
-    wallSpan: wallSpanOf(room.min, room.max, walls),
+    wallSpan: wallSpanOf(room.min, room.max, walls, true),
     wallHeight: ROOM.wallHeight,
     hasRug: parts.some((p) => p.material.startsWith("rug:")),
     dining,
