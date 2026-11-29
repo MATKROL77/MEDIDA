@@ -6,7 +6,7 @@
  * Escribe además src/lib/decor-models.ts con la medida real de cada uno (en
  * mm), para que el motor los acomode sin estirarlos.
  *
- *   npm run models [carpeta-de-descargas]
+ *   npm run models [carpeta-de-descargas] [id,id]   (con ids, solo vuelve a optimizar esos)
  *
  * Necesita salida a api.polyhaven.com, dl.polyhaven.org y al registro de npm
  * (usa @gltf-transform/cli con npx).
@@ -20,6 +20,8 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const out = path.join(root, "public/models");
 const cache = path.resolve(process.argv[2] ?? path.join(tmpdir(), "medida-models"));
+/** si se nombran (separados por coma), solo se vuelven a optimizar esos; de los demás se lee la medida */
+const only = process.argv[3] ? new Set(process.argv[3].split(",")) : null;
 
 /** qué se baja y con qué nombre queda */
 const MODELS = [
@@ -34,6 +36,10 @@ const MODELS = [
   { id: "cuenco", slug: "wooden_bowl_01" },
   { id: "portarretrato", slug: "standing_picture_frame_01" },
   { id: "lampara-colgante", slug: "modern_ceiling_lamp_01" },
+  // la planta grande de piso de los ambientes armados, en dos detalles: la completa (simplificada a
+  // un tercio, que de lejos no se distingue) y la liviana, para la calidad baja y para verla de lejos
+  { id: "planta-alta", slug: "potted_plant_01", args: ["--simplify-ratio", "0.3", "--simplify-error", "0.002"] },
+  { id: "planta-alta-lod", slug: "potted_plant_01", args: ["--simplify-ratio", "0.08", "--simplify-error", "0.01"], size: 256 },
 ];
 
 const exists = (file) =>
@@ -116,7 +122,8 @@ for (const m of MODELS) {
   for (const [rel, f] of Object.entries(g.include ?? {})) await download(f.url, path.join(dir, rel));
   sizes[m.id] = await bounds(gltfFile);
   const glb = path.join(out, `${m.id}.glb`);
-  execFileSync("npx", ["--yes", "@gltf-transform/cli@4", "optimize", gltfFile, glb, "--compress", "meshopt", "--texture-compress", "webp", "--texture-size", "512"], { stdio: "ignore" });
+  if (!only || only.has(m.id) || !(await exists(glb)))
+    execFileSync("npx", ["--yes", "@gltf-transform/cli@4", "optimize", gltfFile, glb, "--compress", "meshopt", "--texture-compress", "webp", "--texture-size", String(m.size ?? 512), ...(m.args ?? [])], { stdio: "ignore" });
   const kb = Math.round((await stat(glb)).size / 1024);
   credits.push(`| ${m.id} | [${info.name}](https://polyhaven.com/a/${m.slug}) | ${Object.keys(info.authors ?? {}).join(", ")} |`);
   console.log(`${m.id}: ${sizes[m.id].join(" × ")} mm, ${kb} KB`);
