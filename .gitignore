@@ -11,3 +11,5 @@ public/gpu/
 
 # originales de los modelos de ambientación: los baja `npm run models:fetch` (ver docs/model-spec.md)
 public/models/src/
+# transcodificador de Basis (texturas .ktx2): lo copia el build desde three (scripts/copy-basis.mjs)
+public/basis/

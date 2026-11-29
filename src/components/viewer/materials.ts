@@ -418,11 +418,28 @@ float mdMottle = 0.0;`,
  * habitación clara (ver roomReflection): la foto del estudio es oscura fuera
  * de sus paneles y un vidrio de frente no devolvía nada.
  */
+/*
+ * Además, como un vidrio de verdad, de costado deja pasar menos y refleja más
+ * (Fresnel, con la aproximación de Schlick): una puerta de vidrio vista de
+ * frente muestra el interior y vista al sesgo se vuelve casi un espejo
+ * oscuro. Eso es lo que la hace leer como vidrio y no como un hueco teñido.
+ *
+ * No se usa la transmisión de three.js (`transmission`), ni en calidad alta: su
+ * pase dibuja de nuevo la escena en cada cuadro, pero solo lo opaco, y acá los
+ * frentes, los tiradores, las paredes y las patas que toman el material de los
+ * frentes son transparentes (para la vista de rayos X): detrás del vidrio
+ * desaparecerían. Esta versión cuesta lo mismo en los tres niveles.
+ */
 function glassy<T extends THREE.MeshStandardMaterial>(material: T): T {
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <opaque_fragment>",
-      "outgoingLight += totalSpecular * ( 1.0 / max( diffuseColor.a, 0.05 ) - 1.0 );\n#include <opaque_fragment>",
+      `{
+  float gFresnel = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 5.0 );
+  diffuseColor.a = mix( diffuseColor.a, 0.92, gFresnel );
+}
+outgoingLight += totalSpecular * ( 1.0 / max( diffuseColor.a, 0.05 ) - 1.0 );
+#include <opaque_fragment>`,
     );
   };
   material.customProgramCacheKey = () => "medida-glass";

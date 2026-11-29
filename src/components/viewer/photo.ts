@@ -10,6 +10,7 @@
  */
 
 import * as THREE from "three";
+import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 
 import manifest from "./textures.json";
 
@@ -54,7 +55,7 @@ export const photoVersion = () => version;
  */
 const ANISOTROPY = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches ? 8 : 16;
 
-function load(url: string, srgb: boolean): Promise<THREE.Texture> {
+function loadImage(url: string, srgb: boolean): Promise<THREE.Texture> {
   return new Promise((resolve, reject) =>
     loader!.load(
       url,
@@ -70,15 +71,62 @@ function load(url: string, srgb: boolean): Promise<THREE.Texture> {
   );
 }
 
+/**
+ * Las texturas van en KTX2 (Basis Universal, ver scripts/textures.mjs): llegan
+ * comprimidas como las guarda la placa de video y con sus mipmaps hechos. Se
+ * transcodifican en un hilo aparte al formato que entiende esa placa (BC7 en
+ * una computadora, ASTC o ETC en un teléfono), así que ocupan de 4 a 8 veces
+ * menos memoria que un WebP descomprimido y subirlas no traba el cuadro. El
+ * transcodificador se sirve desde el propio sitio (/basis/, lo copia el build
+ * desde three). Para eso hace falta el renderizador, que avisa al crearse
+ * (`bindPhotoRenderer`); si no avisa en unos segundos, o un KTX2 no llega, se
+ * baja el WebP de siempre. `?texturas=webp` en la dirección fuerza el WebP
+ * (para comparar).
+ */
+let ktx2: KTX2Loader | null = null;
+let bindKtx2: ((l: KTX2Loader | null) => void) | null = null;
+const bound: Promise<KTX2Loader | null> = typeof window === "undefined" ? Promise.resolve(null) : new Promise((r) => (bindKtx2 = r));
+/** la espera arranca con el primer pedido de textura, no al cargar la página */
+let ready: Promise<KTX2Loader | null> | null = null;
+const ktx2Ready = () => (ready ??= Promise.race([bound, new Promise<null>((r) => setTimeout(() => r(null), 4000))]));
+const WEBP_ONLY = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("texturas") === "webp";
+
+/** el renderizador del 3D, para saber qué formatos comprimidos acepta su placa */
+export function bindPhotoRenderer(gl: THREE.WebGLRenderer) {
+  if (ktx2 || !bindKtx2 || WEBP_ONLY) return;
+  try {
+    ktx2 = new KTX2Loader().setTranscoderPath("/basis/").setWorkerLimit(2).detectSupport(gl);
+  } catch {
+    ktx2 = null;
+  }
+  bindKtx2(ktx2);
+}
+
+async function load(name: string, srgb: boolean): Promise<THREE.Texture> {
+  const k = WEBP_ONLY ? null : await ktx2Ready();
+  if (k) {
+    try {
+      const t = await k.loadAsync(`/tex/${name}.ktx2`);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = ANISOTROPY;
+      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      return t;
+    } catch {
+      // sin el KTX2 (o sin transcodificador) queda el WebP
+    }
+  }
+  return loadImage(`/tex/${name}.webp`, srgb);
+}
+
 /** los mapas de una textura; se bajan una sola vez y se comparten */
 export function photoSet(id: PhotoId): Promise<PhotoSet> {
   let p = sets.get(id);
   if (!p) {
     const e = PHOTOS[id];
     p = Promise.all([
-      e.maps.includes("color") ? load(`/tex/${id}.webp`, true) : undefined,
-      e.maps.includes("normal") ? load(`/tex/${id}-nor.webp`, false) : undefined,
-      e.maps.includes("roughness") ? load(`/tex/${id}-rough.webp`, false) : undefined,
+      e.maps.includes("color") ? load(id, true) : undefined,
+      e.maps.includes("normal") ? load(`${id}-nor`, false) : undefined,
+      e.maps.includes("roughness") ? load(`${id}-rough`, false) : undefined,
     ]).then(([map, normalMap, roughnessMap]) => {
       // las coordenadas de las piezas están en metros: la repetición lleva la foto a su medida real
       const k = READABLE[id] ?? 1;
