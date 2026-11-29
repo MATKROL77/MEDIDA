@@ -190,8 +190,17 @@ for (const m of MODELS) {
 manifest.budget = BUDGET;
 await writeFile(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
 
-// la medida de cada objeto, solo si están todos (con uno solo se perderían las demás)
+// la medida de cada objeto, solo si están todos; las de objetos que no arma este script
+// (si alguno se suma a mano) se conservan
 if (Object.keys(sizes).length === MODELS.length) {
+  const target = path.join(root, "src/lib/decor-models.ts");
+  const current = await readFile(target, "utf8").catch(() => "");
+  try {
+    const kept = JSON.parse(current.match(/DECOR_MODELS = (\{[\s\S]*?\}) as const/)?.[1] ?? "{}");
+    for (const [id, size] of Object.entries(kept)) if (!(id in sizes)) sizes[id] = size;
+  } catch {
+    // si no se puede leer, quedan las de este script
+  }
   const ts = `/**
  * Medida real (ancho, alto, profundidad, en mm) de cada objeto de ambientación
  * de public/models/. Lo escribe scripts/models/build.mjs: no editar a mano.
@@ -200,8 +209,7 @@ export const DECOR_MODELS = ${JSON.stringify(sizes, null, 2)} as const;
 
 export type DecorModel = keyof typeof DECOR_MODELS;
 `;
-  const target = path.join(root, "src/lib/decor-models.ts");
-  if ((await readFile(target, "utf8").catch(() => "")) !== ts) {
+  if (current !== ts) {
     await writeFile(target, ts);
     console.log("src/lib/decor-models.ts actualizado");
   }

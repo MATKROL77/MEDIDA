@@ -10,6 +10,8 @@ import type { Part } from "@/lib/assembly";
 
 import { BOUNCY, clampDt, doorProgress, FIRM, FLY, spring, springFor, SpringVec, step, useSceneAnim } from "./anim";
 import { useDecorModel } from "./decorModels";
+// la carga de los modelos vive en decorModels.ts; se sigue pudiendo pedir desde acá
+export { loadModelFile as loadModel } from "./decorModels";
 import { buildGarment, garmentKey } from "./garments";
 import { touch, type BatchAs } from "./batching";
 import { stripOrientation, stripShape, updateWashGeometry, washMaterial } from "./ledWash";
