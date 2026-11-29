@@ -508,11 +508,20 @@ export function createKit(bodyId: string, doorId: string, fabric = "#cdbfa9", we
     // la melamina lisa, con su poro fino y su brillo apenas desparejo
     return m.grain ? material : dressWith(material, "melamina", { roughness: MELAMINE.roughness, normalScale: MELAMINE.relief });
   };
+  let madeFabric: THREE.MeshPhysicalMaterial | null = null;
   const kit = {
     /** qué terminación va en los frentes: las piezas que la nombran la usan aunque no sean un frente */
     doorId,
-    /** tapizado: mate, sin brillo, con un tejido apenas marcado; el cuero, semimate con su graneado */
-    fabric: weave === "cuero" ? leather(fabric) : upholstery(fabric, weave),
+    /**
+     * tapizado: mate, sin brillo, con un tejido apenas marcado; el cuero, semimate con su graneado.
+     * Se arma la primera vez que una pieza lo pide: un placard o una mesa no bajan la trama de una
+     * tela que no usan antes de mostrarse (~300 KB menos hasta que aparece el mueble)
+     */
+    get fabric(): THREE.MeshPhysicalMaterial {
+      return (madeFabric ??= weave === "cuero" ? leather(fabric) : upholstery(fabric, weave));
+    },
+    /** libera el tapizado, si se llegó a armar */
+    disposeFabric: () => madeFabric?.dispose(),
     /**
      * hierro pintado de negro (pintura en polvo, con su piel de naranja fina): marcos y patas.
      * Lo que se ve es la pintura, no el hierro: un dieléctrico (metalness 0), que refleja el 4 %
@@ -616,8 +625,9 @@ export function frontMaterials(kit: MaterialKit): THREE.Material[] {
 
 export function disposeKit(kit: MaterialKit) {
   // las superficies de placa son compartidas entre juegos (ver `surfaces`): no se liberan acá
-  const all = [kit.back, kit.metal, kit.handle, kit.groove, kit.mirror, kit.glass, kit.frame, kit.led, kit.fabric, kit.iron];
+  const all = [kit.back, kit.metal, kit.handle, kit.groove, kit.mirror, kit.glass, kit.frame, kit.led, kit.iron];
   all.forEach((m) => m.dispose());
+  kit.disposeFabric();
 }
 
 let weave: THREE.CanvasTexture | null = null;
