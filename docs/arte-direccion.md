@@ -105,5 +105,7 @@ prioridad (de cuatro cosas: alta 4, media 3, baja 2):
 | baja | 0,4 | la alfombra y la planta (en el comedor, alfombra y colgante) | planta liviana (14 mil triángulos), 20 lados |
 
 La oclusión horneada está en los tres niveles: cuesta una vez, en el
-procesador, cuando el mueble deja de cambiar (unos 20 a 60 ms repartidos en
-pedazos de 4 ms), y en el nivel bajo es la única oclusión que hay.
+procesador, cuando el mueble deja de cambiar (con un placard de 2,4 m: unos
+5200 texels entre pared y piso, ~130 ms de procesador medidos en este entorno
+compartido, repartidos en pedazos de 4 ms), y en el nivel bajo es la única
+oclusión que hay.
