@@ -26,7 +26,8 @@ import { MM, PartNode, Presence } from "./PartNode";
 import type { FloorType } from "./constants";
 import { Grounding } from "./Grounding";
 import { washMaterial } from "./ledWash";
-import { createPhotoBus, photoCapable, type PhotoBus, PhotoMode, type PhotoStatus } from "./PhotoMode";
+import { createPhotoBus, photoCapable, type PhotoBus, type PhotoStatus } from "./PhotoMode";
+import { Refine } from "./Refine";
 import { photoSet, photosSettled, type PhotoId } from "./photo";
 import { backdropColor, Room, type Walls } from "./Room";
 
@@ -1119,7 +1120,7 @@ function SceneContents(props: ContentsProps) {
         maxAzimuthAngle={props.confine && wallsOf(props) !== "none" ? 1.05 : Infinity}
       />
       <Effects settings={settings} rich={!!props.confine} bus={props.bus} />
-      <PhotoMode enabled={props.photoOn} bus={props.bus} onStatus={props.onPhoto} maxPixels={props.photoPixels ?? (props.mobile ? 5e5 : 1.4e6)} samples={props.photoSamples ?? (props.mobile ? 160 : 420)} />
+      <Refine level={props.qualityState.level} photoOn={props.photoOn} bus={props.bus} onPhoto={props.onPhoto} mobile={props.mobile} photoPixels={props.photoPixels} photoSamples={props.photoSamples} />
       <Capturer captureRef={props.captureRef} countFrames={props.countFrames} bus={props.bus} />
       <DebugPerf assembly={props.assembly} />
     </>
