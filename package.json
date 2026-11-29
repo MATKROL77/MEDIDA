@@ -7,9 +7,9 @@
     "packages/*"
   ],
   "scripts": {
-    "predev": "node packages/render-kit/scripts/copy-gpu-benchmarks.mjs public/gpu",
+    "predev": "node packages/render-kit/scripts/copy-gpu-benchmarks.mjs public/gpu && node scripts/copy-basis.mjs public/basis",
     "dev": "next dev",
-    "prebuild": "node packages/render-kit/scripts/copy-gpu-benchmarks.mjs public/gpu",
+    "prebuild": "node packages/render-kit/scripts/copy-gpu-benchmarks.mjs public/gpu && node scripts/copy-basis.mjs public/basis",
     "build": "next build",
     "start": "npx serve out",
     "lint": "eslint .",
@@ -46,6 +46,7 @@
     "@types/three": "^0.180.0",
     "eslint": "^9.36.0",
     "eslint-config-next": "^15.5.4",
+    "ktx2-encoder": "^0.6.0",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.1.13",
     "typescript": "^5.9.2",

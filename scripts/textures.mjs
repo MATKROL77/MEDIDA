@@ -453,6 +453,90 @@ async function procedural(set) {
   return { size: [0.08, 0.08], maps: ["normal", "roughness"] };
 }
 
+/**
+ * KTX2 (Basis Universal): la misma textura, ya comprimida como la guarda la
+ * placa de video. Un WebP se descomprime en el navegador y sube entero (4
+ * bytes por píxel, más los mipmaps que arma la placa en el momento); un KTX2
+ * se transcodifica en un hilo aparte al formato que entiende la placa (BC7,
+ * ASTC o ETC) y sube con sus mipmaps hechos: ocupa de 4 a 8 veces menos y no
+ * traba el cuadro en que sube.
+ *
+ * - color y rugosidad: ETC1S, el modo chico (medio byte o un byte por píxel en
+ *   la placa). El color va en sRGB; la rugosidad, lineal.
+ * - relieve: ETC1S en modo «mapa de normales» (sin percepción de color, con la
+ *   calidad al máximo). Se probó UASTC (más fiel: 37 dB contra 33 dB de PSNR en
+ *   el relieve del roble), pero con RDO y Zstandard pesa 700–900 KB por mapa de
+ *   1024 contra 200 KB, y de 4 a 5 veces más bajada por 4 dB no se justifica en
+ *   un teléfono. Queda la opción en `KTX2_UASTC_NORMALS` por si un mapa la pide.
+ *
+ * Se arma a partir de los WebP ya hechos (los que se revisaron a ojo), llevados
+ * al lado potencia de dos más cercano: la textura se estira a su medida en
+ * metros igual, así que cambiar los píxeles no la deforma. Se da vuelta en
+ * vertical (`isYFlip`) porque el WebP se sube dado vuelta (flipY) y el KTX2
+ * no: así el relieve queda para el mismo lado.
+ *
+ *   npm run textures -- --solo-ktx2 [id,id…]   (sin bajar nada: solo rearma los .ktx2)
+ */
+const KTX2_UASTC_NORMALS = new Set([]);
+/** lado máximo del relieve en UASTC: a 2048 pesa casi 3 MB y de cerca no se ve más */
+const KTX2_UASTC_MAX = 1024;
+
+const pot = (v) => 2 ** Math.round(Math.log2(v));
+
+async function ktx2All() {
+  const { encodeToKTX2 } = await import("ktx2-encoder");
+  const { readdir } = await import("node:fs/promises");
+  // con una lista de ids después de --solo-ktx2, rearma solo esos
+  const after = process.argv[process.argv.indexOf("--solo-ktx2") + 1];
+  const only = process.argv.includes("--solo-ktx2") && after && !after.startsWith("-") ? new Set(after.split(",")) : null;
+  const files = (await readdir(out)).filter((f) => f.endsWith(".webp") && (!only || only.has(f.replace(/\.webp$/, "")))).sort();
+  let total = 0;
+  for (const f of files) {
+    const id = f.replace(/(-nor|-rough)?\.webp$/, "");
+    const kind = f.endsWith("-nor.webp") ? "normal" : f.endsWith("-rough.webp") ? "roughness" : "color";
+    const meta = await sharp(path.join(out, f)).metadata();
+    const uastc = kind === "normal" && KTX2_UASTC_NORMALS.has(id);
+    let w = pot(meta.width);
+    let h = pot(meta.height);
+    if (uastc) {
+      w = Math.min(w, KTX2_UASTC_MAX);
+      h = Math.min(h, KTX2_UASTC_MAX);
+    }
+    const imageDecoder = async (buffer) => {
+      const { data, info } = await sharp(buffer).resize(w, h, { fit: "fill", kernel: "lanczos3" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      return { data: new Uint8Array(data), width: info.width, height: info.height };
+    };
+    const common = { generateMipmap: true, isYFlip: true, imageDecoder, enableDebug: false };
+    const opts =
+      kind === "color"
+        ? { isUASTC: false, qualityLevel: 200, compressionLevel: 2, isPerceptual: true, isSetKTX2SRGBTransferFunc: true }
+        : kind === "roughness"
+          ? { isUASTC: false, qualityLevel: 160, compressionLevel: 2, isPerceptual: false, isSetKTX2SRGBTransferFunc: false }
+          : uastc
+            ? { isUASTC: true, enableRDO: true, rdoQualityLevel: 4, needSupercompression: true, isNormalMap: true, isPerceptual: false, isSetKTX2SRGBTransferFunc: false }
+            : { isUASTC: false, qualityLevel: 255, compressionLevel: 2, isNormalMap: true, isPerceptual: false, isSetKTX2SRGBTransferFunc: false };
+    // el codificador escribe su bitácora en la consola aunque no se le pida: se calla mientras trabaja
+    const log = console.log;
+    console.log = () => {};
+    let data;
+    try {
+      data = await encodeToKTX2(new Uint8Array(await readFile(path.join(out, f))), { ...common, ...opts });
+    } finally {
+      console.log = log;
+    }
+    const dest = path.join(out, f.replace(/\.webp$/, ".ktx2"));
+    await writeFile(dest, data);
+    total += data.length;
+    console.log(`${path.basename(dest)}: ${w}×${h} ${uastc ? "UASTC" : "ETC1S"} ${Math.round(data.length / 1024)} KB`);
+  }
+  console.log(`ktx2: ${Math.round(total / 1024)} KB en public/tex/`);
+}
+
+if (process.argv.includes("--solo-ktx2")) {
+  await ktx2All();
+  process.exit(0);
+}
+
 await mkdir(out, { recursive: true });
 await mkdir(cache, { recursive: true });
 const manifest = {};
@@ -617,3 +701,4 @@ const sizes = await Promise.all(
   ),
 );
 console.log(`listo: ${Math.round(sizes.reduce((a, b) => a + b, 0) / 1024)} KB en public/tex/`);
+await ktx2All();

@@ -27,7 +27,7 @@ import type { FloorType } from "./constants";
 import { Grounding } from "./Grounding";
 import { washMaterial } from "./ledWash";
 import { createPhotoBus, photoCapable, type PhotoBus, PhotoMode, type PhotoStatus } from "./PhotoMode";
-import { photoSet, photosSettled, type PhotoId } from "./photo";
+import { bindPhotoRenderer, photoSet, photosSettled, type PhotoId } from "./photo";
 import { backdropColor, Room, type Walls } from "./Room";
 
 export type ViewName = "front" | "three" | "side" | "top" | "back";
@@ -1220,6 +1220,7 @@ export default function Scene(props: ViewerProps) {
           performance={{ min: 0.6 }}
           // onReady llega desde adentro, cuando el mueble ya se dibujó con todo compilado (ver Warmup)
           onCreated={({ gl }) => {
+            bindPhotoRenderer(gl);
             setCapable(photoCapable(gl));
             if (overrideRef.current) return;
             void detectQuality({ benchmarksURL: GPU_BENCHMARKS, gl: gl.getContext(), version: QUALITY_VERSION }).then((r) => {

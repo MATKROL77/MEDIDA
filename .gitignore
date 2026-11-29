@@ -8,3 +8,6 @@ next-env.d.ts
 
 # base de pruebas de detect-gpu: la copia el build desde node_modules (packages/render-kit/scripts)
 public/gpu/
+
+# transcodificador de Basis (texturas .ktx2): lo copia el build desde three (scripts/copy-basis.mjs)
+public/basis/
