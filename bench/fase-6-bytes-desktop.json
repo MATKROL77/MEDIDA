@@ -1,0 +1,371 @@
+{
+ "placares": {
+  "readyMs": 3946,
+  "wallMs": 19493,
+  "bytesAtReady": 3065746,
+  "bytesAfter8s": 3668707,
+  "hscroll": false,
+  "byType": {
+   "ktx2": 817612,
+   "hdr": 409922,
+   "wasm": 245866,
+   "webp": 683476,
+   "js": 807769,
+   "woff2": 48724,
+   "css": 12579,
+   "html": 14037,
+   "txt": 25761
+  },
+  "top": [
+   [
+    "/tex/roble.ktx2",
+    468308
+   ],
+   [
+    "/env/studio_small_09-512.hdr",
+    409922
+   ],
+   [
+    "/basis/basis_transcoder.wasm",
+    245866
+   ],
+   [
+    "/tex/roble-nor.ktx2",
+    171745
+   ],
+   [
+    "/img/familia-placares.webp",
+    165164
+   ],
+   [
+    "/img/familia-camas.webp",
+    120699
+   ],
+   [
+    "/img/familia-tv.webp",
+    100562
+   ],
+   [
+    "/_next/static/chunks/bd904a5c.81b41b99163d04f3.js",
+    99557
+   ]
+  ]
+ },
+ "mesas": {
+  "readyMs": 2776,
+  "wallMs": 24674,
+  "bytesAtReady": 3146998,
+  "bytesAfter8s": 3649362,
+  "hscroll": false,
+  "byType": {
+   "ktx2": 901373,
+   "hdr": 409922,
+   "wasm": 245866,
+   "webp": 683476,
+   "js": 775681,
+   "woff2": 48724,
+   "glb": 34020,
+   "css": 12579,
+   "txt": 23127,
+   "html": 12230
+  },
+  "top": [
+   [
+    "/tex/nogal.ktx2",
+    542926
+   ],
+   [
+    "/env/studio_small_09-512.hdr",
+    409922
+   ],
+   [
+    "/basis/basis_transcoder.wasm",
+    245866
+   ],
+   [
+    "/tex/nogal-nor.ktx2",
+    185022
+   ],
+   [
+    "/img/familia-placares.webp",
+    165164
+   ],
+   [
+    "/img/familia-camas.webp",
+    120699
+   ],
+   [
+    "/img/familia-tv.webp",
+    100562
+   ],
+   [
+    "/_next/static/chunks/bd904a5c.81b41b99163d04f3.js",
+    99557
+   ]
+  ]
+ },
+ "ratonas": {
+  "readyMs": 2573,
+  "wallMs": 24460,
+  "bytesAtReady": 3146347,
+  "bytesAfter8s": 3429912,
+  "hscroll": false,
+  "byType": {
+   "ktx2": 901373,
+   "hdr": 409922,
+   "wasm": 245866,
+   "webp": 683476,
+   "js": 775681,
+   "woff2": 48724,
+   "glb": 33308,
+   "css": 12579,
+   "txt": 23127,
+   "html": 12291
+  },
+  "top": [
+   [
+    "/tex/nogal.ktx2",
+    542926
+   ],
+   [
+    "/env/studio_small_09-512.hdr",
+    409922
+   ],
+   [
+    "/basis/basis_transcoder.wasm",
+    245866
+   ],
+   [
+    "/tex/nogal-nor.ktx2",
+    185022
+   ],
+   [
+    "/img/familia-placares.webp",
+    165164
+   ],
+   [
+    "/img/familia-camas.webp",
+    120699
+   ],
+   [
+    "/img/familia-tv.webp",
+    100562
+   ],
+   [
+    "/_next/static/chunks/bd904a5c.81b41b99163d04f3.js",
+    99557
+   ]
+  ]
+ },
+ "tv": {
+  "readyMs": 3254,
+  "wallMs": 26745,
+  "bytesAtReady": 3201548,
+  "bytesAfter8s": 3703912,
+  "hscroll": false,
+  "byType": {
+   "ktx2": 901373,
+   "hdr": 409922,
+   "wasm": 245866,
+   "webp": 683476,
+   "js": 796950,
+   "woff2": 48724,
+   "glb": 67181,
+   "css": 12579,
+   "txt": 23082,
+   "html": 12395
+  },
+  "top": [
+   [
+    "/tex/nogal.ktx2",
+    542926
+   ],
+   [
+    "/env/studio_small_09-512.hdr",
+    409922
+   ],
+   [
+    "/basis/basis_transcoder.wasm",
+    245866
+   ],
+   [
+    "/tex/nogal-nor.ktx2",
+    185022
+   ],
+   [
+    "/img/familia-placares.webp",
+    165164
+   ],
+   [
+    "/img/familia-camas.webp",
+    120699
+   ],
+   [
+    "/img/familia-tv.webp",
+    100562
+   ],
+   [
+    "/_next/static/chunks/bd904a5c.81b41b99163d04f3.js",
+    99557
+   ]
+  ]
+ },
+ "bibliotecas": {
+  "readyMs": 3571,
+  "wallMs": 26532,
+  "bytesAtReady": 3188062,
+  "bytesAfter8s": 3471627,
+  "hscroll": false,
+  "byType": {
+   "ktx2": 901373,
+   "hdr": 409922,
+   "wasm": 245866,
+   "webp": 683476,
+   "js": 775681,
+   "woff2": 48724,
+   "glb": 74949,
+   "css": 12579,
+   "txt": 23127,
+   "html": 12365
+  },
+  "top": [
+   [
+    "/tex/nogal.ktx2",
+    542926
+   ],
+   [
+    "/env/studio_small_09-512.hdr",
+    409922
+   ],
+   [
+    "/basis/basis_transcoder.wasm",
+    245866
+   ],
+   [
+    "/tex/nogal-nor.ktx2",
+    185022
+   ],
+   [
+    "/img/familia-placares.webp",
+    165164
+   ],
+   [
+    "/img/familia-camas.webp",
+    120699
+   ],
+   [
+    "/img/familia-tv.webp",
+    100562
+   ],
+   [
+    "/_next/static/chunks/bd904a5c.81b41b99163d04f3.js",
+    99557
+   ]
+  ]
+ },
+ "sillones": {
+  "readyMs": 2688,
+  "wallMs": 23152,
+  "bytesAtReady": 3554292,
+  "bytesAfter8s": 3737260,
+  "hscroll": false,
+  "byType": {
+   "ktx2": 1321366,
+   "hdr": 409922,
+   "wasm": 245866,
+   "webp": 683476,
+   "js": 796950,
+   "woff2": 48724,
+   "css": 12579,
+   "txt": 23069,
+   "html": 12340
+  },
+  "top": [
+   [
+    "/tex/nogal.ktx2",
+    542926
+   ],
+   [
+    "/env/studio_small_09-512.hdr",
+    409922
+   ],
+   [
+    "/basis/basis_transcoder.wasm",
+    245866
+   ],
+   [
+    "/tex/nogal-nor.ktx2",
+    185022
+   ],
+   [
+    "/tex/tela-lino-nor.ktx2",
+    173265
+   ],
+   [
+    "/img/familia-placares.webp",
+    165164
+   ],
+   [
+    "/tex/tela-lino.ktx2",
+    134680
+   ],
+   [
+    "/img/familia-camas.webp",
+    120699
+   ]
+  ]
+ },
+ "camas": {
+  "readyMs": 3767,
+  "wallMs": 25559,
+  "bytesAtReady": 3175921,
+  "bytesAfter8s": 3778882,
+  "hscroll": false,
+  "byType": {
+   "ktx2": 901373,
+   "hdr": 409922,
+   "wasm": 245866,
+   "webp": 683476,
+   "js": 796950,
+   "woff2": 48724,
+   "glb": 41641,
+   "css": 12579,
+   "txt": 23074,
+   "html": 12316
+  },
+  "top": [
+   [
+    "/tex/nogal.ktx2",
+    542926
+   ],
+   [
+    "/env/studio_small_09-512.hdr",
+    409922
+   ],
+   [
+    "/basis/basis_transcoder.wasm",
+    245866
+   ],
+   [
+    "/tex/nogal-nor.ktx2",
+    185022
+   ],
+   [
+    "/img/familia-placares.webp",
+    165164
+   ],
+   [
+    "/img/familia-camas.webp",
+    120699
+   ],
+   [
+    "/img/familia-tv.webp",
+    100562
+   ],
+   [
+    "/_next/static/chunks/bd904a5c.81b41b99163d04f3.js",
+    99557
+   ]
+  ]
+ }
+}

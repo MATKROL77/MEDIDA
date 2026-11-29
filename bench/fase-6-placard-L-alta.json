@@ -1,0 +1,1297 @@
+{
+ "base": "http://localhost:4390",
+ "which": "L",
+ "actions": {
+  "load": {
+   "frames": 25,
+   "maxDraws": 279,
+   "maxFrame": {
+    "byVp": {
+     "256x256": 219,
+     "128x128": 4,
+     "1024x1024": 7,
+     "1000x900": 34,
+     "500x450": 2,
+     "250x225": 2,
+     "125x113": 2,
+     "63x57": 2,
+     "32x29": 2,
+     "16x15": 2,
+     "8x8": 2,
+     "4x4": 1
+    },
+    "byFb": {
+     "fb60": 217,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 7,
+     "fb36": 30,
+     "fb38": 1,
+     "fb39": 1,
+     "fb40": 1,
+     "fb41": 1,
+     "fb42": 1,
+     "fb43": 1,
+     "fb44": 1,
+     "fb45": 1,
+     "fb46": 1,
+     "fb47": 1,
+     "fb48": 1,
+     "fb49": 1,
+     "fb50": 1,
+     "fb51": 1,
+     "fb52": 1,
+     "fb53": 1,
+     "fb54": 1,
+     "fb55": 1,
+     "canvas": 1
+    },
+    "sub": 423
+   },
+   "minDraws": 19,
+   "created": {
+    "buffers": 726,
+    "bufferBytes": 6154434,
+    "subBytes": 0,
+    "programs": 55,
+    "textures": 134,
+    "texBytes": 0,
+    "vaos": 273
+   },
+   "longtaskMax": 5945,
+   "longtaskSum": 10044,
+   "longtasks": 8,
+   "geometries": [
+    null,
+    202
+   ],
+   "textures": [
+    null,
+    93
+   ],
+   "programs": [
+    null,
+    51
+   ],
+   "built": null,
+   "lastFrame": {
+    "draws": 91,
+    "byFb": {
+     "fb60": 11,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 14,
+     "fb36": 41,
+     "fb38": 1,
+     "fb39": 1,
+     "fb40": 1,
+     "fb41": 1,
+     "fb42": 1,
+     "fb43": 1,
+     "fb44": 1,
+     "fb45": 1,
+     "fb46": 1,
+     "fb47": 1,
+     "fb48": 1,
+     "fb49": 1,
+     "fb50": 1,
+     "fb51": 1,
+     "fb52": 1,
+     "fb53": 1,
+     "fb54": 1,
+     "fb55": 1,
+     "canvas": 1
+    }
+   },
+   "benchCalls": 89,
+   "benchTris": 105659
+  },
+  "orbita": {
+   "note": true,
+   "frames": 156,
+   "maxDraws": 109,
+   "maxFrame": {
+    "byVp": {
+     "256x256": 25,
+     "128x128": 4,
+     "1024x1024": 20,
+     "1000x900": 45,
+     "500x450": 2,
+     "250x225": 2,
+     "125x113": 2,
+     "63x57": 2,
+     "32x29": 2,
+     "16x15": 2,
+     "8x8": 2,
+     "4x4": 1
+    },
+    "byFb": {
+     "fb60": 23,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 20,
+     "fb36": 41,
+     "fb38": 1,
+     "fb39": 1,
+     "fb40": 1,
+     "fb41": 1,
+     "fb42": 1,
+     "fb43": 1,
+     "fb44": 1,
+     "fb45": 1,
+     "fb46": 1,
+     "fb47": 1,
+     "fb48": 1,
+     "fb49": 1,
+     "fb50": 1,
+     "fb51": 1,
+     "fb52": 1,
+     "fb53": 1,
+     "fb54": 1,
+     "fb55": 1,
+     "canvas": 1
+    },
+    "sub": 561
+   },
+   "minDraws": 60,
+   "created": {
+    "buffers": 24,
+    "bufferBytes": 1048704,
+    "subBytes": 235008,
+    "programs": 2,
+    "textures": 84,
+    "texBytes": 0,
+    "vaos": 21
+   },
+   "longtaskMax": 639,
+   "longtaskSum": 78822,
+   "longtasks": 156,
+   "geometries": [
+    202,
+    210
+   ],
+   "textures": [
+    93,
+    133
+   ],
+   "programs": [
+    51,
+    53
+   ],
+   "built": {
+    "geometries": 9,
+    "materials": 181,
+    "liveGeo": [
+     202,
+     210
+    ],
+    "meshes": [
+     259,
+     266
+    ],
+    "batched": 28
+   },
+   "lastFrame": {
+    "draws": 60,
+    "byFb": {
+     "fb84": 41,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    }
+   },
+   "benchCalls": 89,
+   "benchTris": 71337
+  },
+  "ancho: arrastre": {
+   "note": "Ancho en centímetros",
+   "frames": 280,
+   "maxDraws": 132,
+   "maxFrame": {
+    "byVp": {
+     "256x256": 54,
+     "128x128": 4,
+     "1024x1024": 18,
+     "1000x900": 41,
+     "500x450": 2,
+     "250x225": 2,
+     "125x113": 2,
+     "63x57": 2,
+     "32x29": 2,
+     "16x15": 2,
+     "8x8": 2,
+     "4x4": 1
+    },
+    "byFb": {
+     "fb60": 52,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 18,
+     "fb84": 37,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    },
+    "sub": 527
+   },
+   "minDraws": 39,
+   "created": {
+    "buffers": 388,
+    "bufferBytes": 5454070,
+    "subBytes": 27092796,
+    "programs": 0,
+    "textures": 0,
+    "texBytes": 0,
+    "vaos": 133
+   },
+   "longtaskMax": 714,
+   "longtaskSum": 141047,
+   "longtasks": 280,
+   "geometries": [
+    210,
+    165
+   ],
+   "textures": [
+    133,
+    133
+   ],
+   "programs": [
+    53,
+    53
+   ],
+   "built": {
+    "geometries": 441,
+    "materials": 321,
+    "liveGeo": [
+     210,
+     165
+    ],
+    "meshes": [
+     266,
+     83
+    ],
+    "batched": 28
+   },
+   "lastFrame": {
+    "draws": 39,
+    "byFb": {
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    }
+   },
+   "benchCalls": 55,
+   "benchTris": 14101
+  },
+  "abrir: sí": {
+   "note": "Abrir",
+   "frames": 1,
+   "maxDraws": 68,
+   "maxFrame": {
+    "byVp": {
+     "256x256": 12,
+     "128x128": 4,
+     "1024x1024": 13,
+     "1000x900": 24,
+     "500x450": 2,
+     "250x225": 2,
+     "125x113": 2,
+     "63x57": 2,
+     "32x29": 2,
+     "16x15": 2,
+     "8x8": 2,
+     "4x4": 1
+    },
+    "byFb": {
+     "fb60": 10,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 13,
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    },
+    "sub": 120
+   },
+   "minDraws": 68,
+   "created": {
+    "buffers": 0,
+    "bufferBytes": 0,
+    "subBytes": 0,
+    "programs": 0,
+    "textures": 0,
+    "texBytes": 0,
+    "vaos": 0
+   },
+   "longtaskMax": 0,
+   "longtaskSum": 0,
+   "longtasks": 0,
+   "geometries": [
+    165,
+    165
+   ],
+   "textures": [
+    133,
+    133
+   ],
+   "programs": [
+    53,
+    53
+   ],
+   "built": {
+    "geometries": 1,
+    "materials": 1,
+    "liveGeo": [
+     165,
+     165
+    ],
+    "meshes": [
+     83,
+     83
+    ],
+    "batched": 28
+   },
+   "lastFrame": {
+    "draws": 68,
+    "byFb": {
+     "fb60": 10,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 13,
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    }
+   },
+   "benchCalls": 39,
+   "benchTris": 9901
+  },
+  "abrir: no": {
+   "note": "Cerrar",
+   "frames": 33,
+   "maxDraws": 69,
+   "maxFrame": {
+    "byVp": {
+     "256x256": 12,
+     "128x128": 4,
+     "1024x1024": 13,
+     "1000x900": 25,
+     "500x450": 2,
+     "250x225": 2,
+     "125x113": 2,
+     "63x57": 2,
+     "32x29": 2,
+     "16x15": 2,
+     "8x8": 2,
+     "4x4": 1
+    },
+    "byFb": {
+     "fb60": 10,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 13,
+     "fb84": 21,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    },
+    "sub": 122
+   },
+   "minDraws": 39,
+   "created": {
+    "buffers": 0,
+    "bufferBytes": 0,
+    "subBytes": 0,
+    "programs": 0,
+    "textures": 0,
+    "texBytes": 0,
+    "vaos": 0
+   },
+   "longtaskMax": 450,
+   "longtaskSum": 12486,
+   "longtasks": 33,
+   "geometries": [
+    166,
+    166
+   ],
+   "textures": [
+    135,
+    135
+   ],
+   "programs": [
+    54,
+    54
+   ],
+   "built": {
+    "geometries": 1,
+    "materials": 1,
+    "liveGeo": [
+     166,
+     166
+    ],
+    "meshes": [
+     83,
+     83
+    ],
+    "batched": 28
+   },
+   "lastFrame": {
+    "draws": 39,
+    "byFb": {
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    }
+   },
+   "benchCalls": 55,
+   "benchTris": 14101
+  },
+  "ver adentro: sí": {
+   "note": "Ver adentro",
+   "frames": 0,
+   "maxDraws": 0,
+   "maxFrame": null,
+   "minDraws": 0,
+   "created": {
+    "buffers": 0,
+    "bufferBytes": 0,
+    "subBytes": 0,
+    "programs": 0,
+    "textures": 0,
+    "texBytes": 0,
+    "vaos": 0
+   },
+   "longtaskMax": 0,
+   "longtaskSum": 0,
+   "longtasks": 0,
+   "geometries": [
+    166,
+    166
+   ],
+   "textures": [
+    135,
+    135
+   ],
+   "programs": [
+    54,
+    54
+   ],
+   "built": {
+    "geometries": 1,
+    "materials": 1,
+    "liveGeo": [
+     166,
+     166
+    ],
+    "meshes": [
+     83,
+     83
+    ],
+    "batched": 28
+   },
+   "lastFrame": null,
+   "benchCalls": 55,
+   "benchTris": 14101
+  },
+  "ver adentro: no": {
+   "note": "Ver adentro",
+   "frames": 31,
+   "maxDraws": 68,
+   "maxFrame": {
+    "byVp": {
+     "256x256": 12,
+     "128x128": 4,
+     "1024x1024": 13,
+     "1000x900": 24,
+     "500x450": 2,
+     "250x225": 2,
+     "125x113": 2,
+     "63x57": 2,
+     "32x29": 2,
+     "16x15": 2,
+     "8x8": 2,
+     "4x4": 1
+    },
+    "byFb": {
+     "fb60": 10,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 13,
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    },
+    "sub": 120
+   },
+   "minDraws": 39,
+   "created": {
+    "buffers": 0,
+    "bufferBytes": 0,
+    "subBytes": 0,
+    "programs": 0,
+    "textures": 0,
+    "texBytes": 0,
+    "vaos": 0
+   },
+   "longtaskMax": 431,
+   "longtaskSum": 10232,
+   "longtasks": 31,
+   "geometries": [
+    166,
+    166
+   ],
+   "textures": [
+    135,
+    135
+   ],
+   "programs": [
+    54,
+    54
+   ],
+   "built": {
+    "geometries": 1,
+    "materials": 1,
+    "liveGeo": [
+     166,
+     166
+    ],
+    "meshes": [
+     83,
+     83
+    ],
+    "batched": 28
+   },
+   "lastFrame": {
+    "draws": 39,
+    "byFb": {
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    }
+   },
+   "benchCalls": 55,
+   "benchTris": 14101
+  },
+  "despiece: sí": {
+   "note": "Ver despiece",
+   "frames": 0,
+   "maxDraws": 0,
+   "maxFrame": null,
+   "minDraws": 0,
+   "created": {
+    "buffers": 0,
+    "bufferBytes": 0,
+    "subBytes": 0,
+    "programs": 0,
+    "textures": 0,
+    "texBytes": 0,
+    "vaos": 0
+   },
+   "longtaskMax": 0,
+   "longtaskSum": 0,
+   "longtasks": 0,
+   "geometries": [
+    166,
+    166
+   ],
+   "textures": [
+    135,
+    135
+   ],
+   "programs": [
+    54,
+    54
+   ],
+   "built": {
+    "geometries": 1,
+    "materials": 1,
+    "liveGeo": [
+     166,
+     166
+    ],
+    "meshes": [
+     83,
+     83
+    ],
+    "batched": 28
+   },
+   "lastFrame": null,
+   "benchCalls": 55,
+   "benchTris": 14101
+  },
+  "despiece: no": {
+   "note": "Ver despiece",
+   "frames": 26,
+   "maxDraws": 68,
+   "maxFrame": {
+    "byVp": {
+     "256x256": 12,
+     "128x128": 4,
+     "1024x1024": 13,
+     "1000x900": 24,
+     "500x450": 2,
+     "250x225": 2,
+     "125x113": 2,
+     "63x57": 2,
+     "32x29": 2,
+     "16x15": 2,
+     "8x8": 2,
+     "4x4": 1
+    },
+    "byFb": {
+     "fb60": 10,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 13,
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    },
+    "sub": 120
+   },
+   "minDraws": 39,
+   "created": {
+    "buffers": 0,
+    "bufferBytes": 0,
+    "subBytes": 0,
+    "programs": 0,
+    "textures": 0,
+    "texBytes": 0,
+    "vaos": 0
+   },
+   "longtaskMax": 380,
+   "longtaskSum": 8870,
+   "longtasks": 26,
+   "geometries": [
+    166,
+    166
+   ],
+   "textures": [
+    135,
+    135
+   ],
+   "programs": [
+    54,
+    54
+   ],
+   "built": {
+    "geometries": 1,
+    "materials": 1,
+    "liveGeo": [
+     166,
+     166
+    ],
+    "meshes": [
+     83,
+     83
+    ],
+    "batched": 28
+   },
+   "lastFrame": {
+    "draws": 39,
+    "byFb": {
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    }
+   },
+   "benchCalls": 55,
+   "benchTris": 14101
+  },
+  "luz: sí": {
+   "note": "Luces",
+   "frames": 37,
+   "maxDraws": 63,
+   "maxFrame": {
+    "byVp": {
+     "256x256": 10,
+     "128x128": 4,
+     "1024x1024": 10,
+     "1000x900": 24,
+     "500x450": 2,
+     "250x225": 2,
+     "125x113": 2,
+     "63x57": 2,
+     "32x29": 2,
+     "16x15": 2,
+     "8x8": 2,
+     "4x4": 1
+    },
+    "byFb": {
+     "fb60": 8,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 10,
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    },
+    "sub": 124
+   },
+   "minDraws": 39,
+   "created": {
+    "buffers": 9,
+    "bufferBytes": 1420,
+    "subBytes": 0,
+    "programs": 0,
+    "textures": 0,
+    "texBytes": 0,
+    "vaos": 2
+   },
+   "longtaskMax": 650,
+   "longtaskSum": 13219,
+   "longtasks": 37,
+   "geometries": [
+    166,
+    168
+   ],
+   "textures": [
+    135,
+    135
+   ],
+   "programs": [
+    54,
+    54
+   ],
+   "built": {
+    "geometries": 6,
+    "materials": 5,
+    "liveGeo": [
+     166,
+     168
+    ],
+    "meshes": [
+     83,
+     85
+    ],
+    "batched": 28
+   },
+   "lastFrame": {
+    "draws": 39,
+    "byFb": {
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    }
+   },
+   "benchCalls": 53,
+   "benchTris": 14209
+  },
+  "luz: no": {
+   "note": "Luces",
+   "frames": 2,
+   "maxDraws": 63,
+   "maxFrame": {
+    "byVp": {
+     "256x256": 10,
+     "128x128": 4,
+     "1024x1024": 10,
+     "1000x900": 24,
+     "500x450": 2,
+     "250x225": 2,
+     "125x113": 2,
+     "63x57": 2,
+     "32x29": 2,
+     "16x15": 2,
+     "8x8": 2,
+     "4x4": 1
+    },
+    "byFb": {
+     "fb60": 8,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 10,
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    },
+    "sub": 124
+   },
+   "minDraws": 63,
+   "created": {
+    "buffers": 0,
+    "bufferBytes": 0,
+    "subBytes": 0,
+    "programs": 0,
+    "textures": 0,
+    "texBytes": 0,
+    "vaos": 0
+   },
+   "longtaskMax": 390,
+   "longtaskSum": 778,
+   "longtasks": 2,
+   "geometries": [
+    168,
+    168
+   ],
+   "textures": [
+    135,
+    135
+   ],
+   "programs": [
+    54,
+    54
+   ],
+   "built": {
+    "geometries": 1,
+    "materials": 1,
+    "liveGeo": [
+     168,
+     168
+    ],
+    "meshes": [
+     85,
+     85
+    ],
+    "batched": 28
+   },
+   "lastFrame": {
+    "draws": 63,
+    "byFb": {
+     "fb60": 8,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 10,
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    }
+   },
+   "benchCalls": 63,
+   "benchTris": 23901
+  },
+  "decoración: no": {
+   "note": "Con decoración",
+   "frames": 33,
+   "maxDraws": 63,
+   "maxFrame": {
+    "byVp": {
+     "256x256": 10,
+     "128x128": 4,
+     "1024x1024": 10,
+     "1000x900": 24,
+     "500x450": 2,
+     "250x225": 2,
+     "125x113": 2,
+     "63x57": 2,
+     "32x29": 2,
+     "16x15": 2,
+     "8x8": 2,
+     "4x4": 1
+    },
+    "byFb": {
+     "fb60": 8,
+     "fb61": 2,
+     "fb62": 2,
+     "fb63": 2,
+     "fb8": 10,
+     "fb84": 20,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    },
+    "sub": 124
+   },
+   "minDraws": 34,
+   "created": {
+    "buffers": 0,
+    "bufferBytes": 0,
+    "subBytes": 0,
+    "programs": 0,
+    "textures": 0,
+    "texBytes": 0,
+    "vaos": 0
+   },
+   "longtaskMax": 370,
+   "longtaskSum": 10236,
+   "longtasks": 33,
+   "geometries": [
+    168,
+    168
+   ],
+   "textures": [
+    135,
+    135
+   ],
+   "programs": [
+    54,
+    54
+   ],
+   "built": {
+    "geometries": 1,
+    "materials": 1,
+    "liveGeo": [
+     168,
+     168
+    ],
+    "meshes": [
+     85,
+     69
+    ],
+    "batched": 28
+   },
+   "lastFrame": {
+    "draws": 34,
+    "byFb": {
+     "fb84": 15,
+     "fb86": 1,
+     "fb87": 1,
+     "fb88": 1,
+     "fb89": 1,
+     "fb90": 1,
+     "fb91": 1,
+     "fb92": 1,
+     "fb93": 1,
+     "fb94": 1,
+     "fb95": 1,
+     "fb96": 1,
+     "fb97": 1,
+     "fb98": 1,
+     "fb99": 1,
+     "fb100": 1,
+     "fb101": 1,
+     "fb102": 1,
+     "fb103": 1,
+     "canvas": 1
+    }
+   },
+   "benchCalls": 46,
+   "benchTris": 2245
+  },
+  "decoración: sí": {
+   "note": "Sin decoración",
+   "frames": 0,
+   "maxDraws": 0,
+   "maxFrame": null,
+   "minDraws": 0,
+   "created": {
+    "buffers": 0,
+    "bufferBytes": 0,
+    "subBytes": 0,
+    "programs": 0,
+    "textures": 0,
+    "texBytes": 0,
+    "vaos": 0
+   },
+   "longtaskMax": 0,
+   "longtaskSum": 0,
+   "longtasks": 0,
+   "geometries": [
+    168,
+    168
+   ],
+   "textures": [
+    135,
+    135
+   ],
+   "programs": [
+    54,
+    54
+   ],
+   "built": {
+    "geometries": 17,
+    "materials": 17,
+    "liveGeo": [
+     168,
+     168
+    ],
+    "meshes": [
+     69,
+     85
+    ],
+    "batched": 28
+   },
+   "lastFrame": null,
+   "benchCalls": 46,
+   "benchTris": 2245
+  }
+ },
+ "bytes": 3480235,
+ "multiDraw": true,
+ "logs": [
+  "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.",
+  "[.WebGL-0x27b4001ab400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+  "[.WebGL-0x27b4001ab400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+ ]
+}

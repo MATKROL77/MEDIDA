@@ -385,6 +385,27 @@ Verificado por cada agente: 146 pruebas, tipos, lint y build; 16–18 rutas a
 390 y 1440 sin scroll horizontal; capturas en /home/user/cap-sitio,
 cap-marca y cap-config (fuera del repositorio).
 
+### Plan de render, fases 0 a 6 (26 al 29/11/2026)
+
+Informes en `docs/rendimiento/`: `fase-0.md`, `fase-1.md`, `fase-6.md` (cierre)
+y `niveles.md`. Varios agentes en paralelo (luz, materiales, cantos, ambientes,
+refinado y modelos), unidos acá.
+
+- **Verificado en este entorno, sin placa de video:**
+  - draw calls del placard en L de 1444 a 153;
+  - bytes hasta que aparece el mueble, entre 2,9 y 3,4 MB en los 7
+    configuradores, a 1440 y a 390 px;
+  - memoria de texturas del placard, de 92 a 15 MB;
+  - el despiece igual al milímetro (golden sin regenerar);
+  - 174 pruebas, tipos, lint y build;
+  - capturas de los 7 contra la fase 1;
+  - sin scroll horizontal.
+- **No verificado:**
+  - fps en una placa real (`npm run bench -- --headed --gpu`);
+  - la tarea larga de la carga con KTX2, que acá, por software, empeoró;
+  - los niveles alta y media en los ambientes y el refinado por trazado, sin
+    captura.
+
 ## Hecho pero sin poder verificarlo en producción
 
 - **Acceso por email.** En producción no hay proveedor de email configurado:

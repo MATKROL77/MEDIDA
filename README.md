@@ -598,10 +598,13 @@ requiere adaptación. Los precios de la demo son de muestra
   sombras y post-procesado. `?tandas=0` dibuja una malla por pieza, como antes,
   para comparar.
 - Mientras se arma el 3D se ve la foto del producto, con un fundido de 300 ms.
-- Mediciones: `docs/rendimiento/fase-0.md` y `fase-1.md`.
+- Mediciones: `docs/rendimiento/fase-0.md`, `fase-1.md` y `fase-6.md` (cierre);
+  qué técnica corre en cada nivel, en `docs/rendimiento/niveles.md`. Hasta que
+  aparece el mueble se bajan entre 2,9 y 3,4 MB: la foto del piso (con fondo
+  liso) y las texturas de la decoración bajan después.
 - Texturas en KTX2 (Basis, con mipmaps; el transcodificador se sirve desde
   `/basis/`), con el WebP de respaldo. Foto HDR del estudio a 410 KB.
-- Con "Ambiente", el cuarto se arma según el mueble (dormitorio, living o
+- Con "Piso y paredes", el cuarto se arma según el mueble (dormitorio, living o
   comedor) con oclusión horneada de paredes y piso y decoración por nivel de
   calidad (`docs/arte-direccion.md`).
 - Quieto, la imagen se refina sola: trazado de rayos en calidad alta,
