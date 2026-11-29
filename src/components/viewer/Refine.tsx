@@ -16,8 +16,10 @@
  * Cualquier toque, giro o cambio corta en el mismo cuadro y vuelve el 3D de
  * siempre: cortar es soltar una bandera, sin armar ni liberar nada. Con
  * "Realismo" prendido manda el botón, como siempre: el refinado automático no
- * se mete. `?refino=0` en la dirección lo apaga (para comparar) y
- * `?refino=<pasadas>` fija las pasadas del trazado (para medir sin placa).
+ * se mete. `?refino=0` en la dirección lo apaga (para comparar),
+ * `?refino=<pasadas>` fija las pasadas del trazado y `?refino=traza<pasadas>`
+ * usa el trazado en cualquier nivel (para medir en un equipo sin placa, donde
+ * el nivel baja solo).
  */
 
 import { useFrame, useThree } from "@react-three/fiber";
@@ -47,21 +49,24 @@ type Props = {
   photoSamples?: number;
 };
 
-/** ?refino=0 apaga el refinado; ?refino=N fija las pasadas del trazado automático */
-function refineParam(): number | null {
-  if (typeof window === "undefined") return null;
-  const v = new URLSearchParams(window.location.search).get("refino");
-  if (v === null || v.trim() === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+/** ?refino=0 apaga el refinado; ?refino=N fija las pasadas del trazado automático; ?refino=trazaN lo usa en cualquier nivel */
+function refineParam(): { samples: number | null; force: boolean } {
+  const none = { samples: null, force: false };
+  if (typeof window === "undefined") return none;
+  const v = (new URLSearchParams(window.location.search).get("refino") ?? "").trim().toLowerCase();
+  const force = v.startsWith("traza");
+  const rest = force ? v.slice(5) : v;
+  if (rest === "") return { samples: null, force };
+  const n = Number(rest);
+  return Number.isFinite(n) && n >= 0 ? { samples: Math.round(n), force } : none;
 }
 
 export function Refine({ level, photoOn, bus, onPhoto, mobile, photoPixels, photoSamples }: Props) {
   const gl = useThree((s) => s.gl);
   const [capable] = useState(() => photoCapable(gl));
   const [param] = useState(refineParam);
-  const off = param === 0;
-  const traceAuto = !photoOn && !off && capable && level === "alta";
+  const off = param.samples === 0;
+  const traceAuto = !photoOn && !off && capable && (level === "alta" || param.force);
   // al apagar "Realismo" el cartel tiene que enterarse aunque el trazado siga, ahora solo
   const wasOn = useRef(photoOn);
   useEffect(() => {
@@ -69,7 +74,7 @@ export function Refine({ level, photoOn, bus, onPhoto, mobile, photoPixels, phot
     wasOn.current = photoOn;
   }, [photoOn, onPhoto]);
 
-  const samples = photoOn ? (photoSamples ?? (mobile ? 160 : 420)) : (param ?? (mobile ? AUTO_TRACE.mobileSamples : AUTO_TRACE.samples));
+  const samples = photoOn ? (photoSamples ?? (mobile ? 160 : 420)) : (param.samples ?? (mobile ? AUTO_TRACE.mobileSamples : AUTO_TRACE.samples));
   const pixels = photoOn ? (photoPixels ?? (mobile ? 5e5 : 1.4e6)) : mobile ? AUTO_TRACE.mobilePixels : AUTO_TRACE.pixels;
   return (
     <>
@@ -82,7 +87,7 @@ export function Refine({ level, photoOn, bus, onPhoto, mobile, photoPixels, phot
         maxPixels={pixels}
         samples={samples}
       />
-      <Accumulate enabled={!photoOn && !off && level === "media"} bus={bus} frames={mobile ? ACCUMULATE.mobileFrames : ACCUMULATE.frames} />
+      <Accumulate enabled={!photoOn && !off && !traceAuto && level === "media"} bus={bus} frames={mobile ? ACCUMULATE.mobileFrames : ACCUMULATE.frames} />
     </>
   );
 }
