@@ -67,10 +67,10 @@ function geometries() {
  * El canto de las placas y los frentes: un redondeo chico hacia adentro (la
  * medida exterior no cambia: la caja interior se achica lo mismo que mide el
  * redondeo). Un canto vivo perfecto no existe; este es el que agarra la luz a
- * lo largo del borde, como el canto de PVC de una melamina. Es el mismo que
- * ya llevan las piezas con contorno (`cornersGeometry`, `planGeometry`): 1,5 mm.
+ * lo largo del borde, como el canto de PVC de una melamina. 2,2 mm: con 1,5
+ * el brillo del borde junto a las ranuras entre puertas casi no se veía.
  */
-const EDGE_MM = 1.5;
+const EDGE_MM = 2.2;
 /** el redondeo nunca pasa de esta fracción del lado más fino (un fondo de 3 mm) */
 const EDGE_FRACTION = 0.22;
 function edgeRadius(size: number[]): number {
@@ -1505,7 +1505,7 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
   useEffect(() => () => trapGeo?.dispose(), [trapGeo]);
 
   // un almohadón se modela a su tamaño real: así el redondeo es parejo en todos los cantos.
-  // Las placas también: un canto vivo perfecto no existe, y el redondeo de 1,5 mm (ver EDGE_MM)
+  // Las placas también: un canto vivo perfecto no existe, y el redondeo de 2,2 mm (ver EDGE_MM)
   // es lo que agarra el brillo a lo largo del borde, como en un mueble de verdad
   const edged = part.geometry === "box" && part.kind !== "led" && part.kind !== "glow" && Math.min(...part.size) >= 2;
   // los frentes (puertas, cajones) comparten la veta con sus vecinos
