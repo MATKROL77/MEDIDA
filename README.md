@@ -236,8 +236,10 @@ tiempo. Está en `useScrollShrink` (`src/components/controls.tsx`).
   --solo-ktx2` las rearma sin bajar nada; usa `ktx2-encoder`, en WebAssembly).
   El navegador las transcodifica en un hilo aparte al formato comprimido de su
   placa (BC7, ASTC o ETC): ocupan de 4 a 8 veces menos memoria de video que un
-  WebP descomprimido y subirlas no traba el cuadro. Bajan más que el WebP
-  (ver `docs/rendimiento/fase-2-materiales.md`). El transcodificador lo copia
+  WebP descomprimido y subirlas no traba el cuadro. Pesan algo más que el
+  WebP (3,9 MB contra 3,3 MB en total; ver
+  `docs/rendimiento/fase-2-materiales.md`); las de la decoración se piden
+  recién cuando el mueble ya se ve (`photoSetLater`). El transcodificador lo copia
   el build de three a `public/basis/` (`scripts/copy-basis.mjs`): no se usa
   CDN. Si el KTX2 no se puede leer se baja el WebP, que sigue en
   `public/tex/`; `?texturas=webp` lo fuerza, para comparar.
@@ -248,8 +250,13 @@ tiempo. Está en `useScrollShrink` (`src/components/controls.tsx`).
   hierro pintado, la piel de naranja de la pintura en polvo. Las telas y el
   cuero llevan además una variación suave de tono (y de brillo, el cuero)
   calculada en el sombreador (`mottled` en `materials.ts`): no pesa y no se
-  repite con la trama. El vidrio conserva su reflejo entero aunque sea
-  transparente (`glassy`) y refleja una habitación clara, como el espejo.
+  repite con la trama; las chapas, manchas de tono y de brillo de 30 cm por
+  1,1 m a lo largo de la veta, que no se repiten aunque la placa armada sí
+  (cada 2 m). El vidrio conserva su reflejo entero aunque sea transparente
+  (`glassy`), de costado refleja más y deja pasar menos (Fresnel) y refleja
+  una habitación clara, como el espejo. Los metales siguen la física: el
+  aluminio con el color de su reflejo (claro), el anodizado negro todo metal,
+  y el hierro pintado como lo que se ve, pintura (sin metalicidad).
 - **Madera sin repetición** (`src/lib/texture-layout.ts`, con sus pruebas): una
   foto de chapa cubre 1 m y repetida en una puerta de 2,4 m se le ve el mismo
   dibujo cada metro. Al prepararla se arma una placa de 2 m como se arma una

@@ -481,6 +481,21 @@ const KTX2_UASTC_NORMALS = new Set([]);
 /** lado máximo del relieve en UASTC: a 2048 pesa casi 3 MB y de cerca no se ve más */
 const KTX2_UASTC_MAX = 1024;
 
+/**
+ * Lado máximo de algunos KTX2, para que lo que baja hasta que aparece el mueble
+ * no pase de lo pedido (4 MB en total). El WebP de respaldo queda como estaba.
+ * - el relieve del roble: a 2048 (dos píxeles por milímetro) pesaba 640 KB en
+ *   ETC1S; a 1024 son 210 KB y el poro, a un píxel por milímetro, se sigue
+ *   leyendo a la distancia de un catálogo.
+ * - los pisos de tablas: a 2048 pesaban 600–700 KB. El piso se ve de lejos y
+ *   acompaña: a 1024 queda en unos 3 mm por píxel, lo que mide un píxel de la
+ *   pantalla al piso en la vista de siempre.
+ * - el poro de la melamina: es ruido (no comprime) y va en casi todos los
+ *   muebles; a 256 px por 12,5 cm queda en medio milímetro por píxel, más fino
+ *   que el poro de 1,5 mm que dibuja.
+ */
+const KTX2_MAX = { "roble-nor": 1024, "piso-madera": 1024, "piso-pinotea": 1024, "melamina-nor": 256 };
+
 const pot = (v) => 2 ** Math.round(Math.log2(v));
 
 async function ktx2All() {
@@ -498,6 +513,11 @@ async function ktx2All() {
     const uastc = kind === "normal" && KTX2_UASTC_NORMALS.has(id);
     let w = pot(meta.width);
     let h = pot(meta.height);
+    const cap = KTX2_MAX[f.replace(/\.webp$/, "")];
+    if (cap) {
+      w = Math.min(w, cap);
+      h = Math.min(h, cap);
+    }
     if (uastc) {
       w = Math.min(w, KTX2_UASTC_MAX);
       h = Math.min(h, KTX2_UASTC_MAX);
@@ -509,12 +529,15 @@ async function ktx2All() {
     const common = { generateMipmap: true, isYFlip: true, imageDecoder, enableDebug: false };
     const opts =
       kind === "color"
-        ? { isUASTC: false, qualityLevel: 200, compressionLevel: 2, isPerceptual: true, isSetKTX2SRGBTransferFunc: true }
+        ? // con calidad 96 y esfuerzo 4 la chapa de roble pesa 470 KB en lugar de 580 y pierde
+          // 0,2 dB de PSNR (41,4 contra 41,6): lo que manda el error es el bloque de ETC1S, no la calidad
+          { isUASTC: false, qualityLevel: 96, compressionLevel: 4, isPerceptual: true, isSetKTX2SRGBTransferFunc: true }
         : kind === "roughness"
-          ? { isUASTC: false, qualityLevel: 160, compressionLevel: 2, isPerceptual: false, isSetKTX2SRGBTransferFunc: false }
+          ? { isUASTC: false, qualityLevel: 128, compressionLevel: 4, isPerceptual: false, isSetKTX2SRGBTransferFunc: false }
           : uastc
             ? { isUASTC: true, enableRDO: true, rdoQualityLevel: 4, needSupercompression: true, isNormalMap: true, isPerceptual: false, isSetKTX2SRGBTransferFunc: false }
-            : { isUASTC: false, qualityLevel: 255, compressionLevel: 2, isNormalMap: true, isPerceptual: false, isSetKTX2SRGBTransferFunc: false };
+            : // calidad 160 y esfuerzo 4: un 18 % menos que con 255 y de 0,1 a 0,7 dB menos de PSNR
+              { isUASTC: false, qualityLevel: 160, compressionLevel: 4, isNormalMap: true, isPerceptual: false, isSetKTX2SRGBTransferFunc: false };
     // el codificador escribe su bitácora en la consola aunque no se le pida: se calla mientras trabaja
     const log = console.log;
     console.log = () => {};

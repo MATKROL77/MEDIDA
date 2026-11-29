@@ -29,7 +29,7 @@ import { washMaterial } from "./ledWash";
 import { ExposureEffect } from "./grade";
 import { createPhotoBus, photoCapable, type PhotoBus, type PhotoStatus } from "./PhotoMode";
 import { Refine } from "./Refine";
-import { bindPhotoRenderer, photoSet, photosSettled, type PhotoId } from "./photo";
+import { bindPhotoRenderer, photoSet, photosSettled, releasePhotosLater, type PhotoId } from "./photo";
 import { backdropColor, Room, type Walls } from "./Room";
 import type { AmbientSpec } from "@/lib/ambient";
 
@@ -1055,6 +1055,7 @@ function Ready({ onReady }: { onReady?: () => void }) {
     done.current = true;
     const w = window as unknown as { __medidaBench?: Record<string, unknown> };
     w.__medidaBench = { ...(w.__medidaBench ?? {}), readyAt: performance.now() };
+    releasePhotosLater();
     onReady?.();
   });
   return null;

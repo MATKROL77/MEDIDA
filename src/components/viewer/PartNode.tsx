@@ -17,7 +17,7 @@ import { buildGarment, garmentKey } from "./garments";
 import { touch, type BatchAs } from "./batching";
 import { stripOrientation, stripShape, updateWashGeometry, washMaterial } from "./ledWash";
 import type { MaterialKit } from "./materials";
-import { dressWith, meterUvs, photoSet, tintFor, type PhotoId } from "./photo";
+import { dressWith, meterUvs, tintFor, type PhotoId } from "./photo";
 
 export const MM = 0.001;
 
@@ -1135,14 +1135,8 @@ function clothBatch(weave: string, plain: boolean): THREE.MeshPhysicalMaterial {
     );
   };
   cloth.customProgramCacheKey = () => "medida-cloth-batch";
-  m = dressWith(cloth, look.photo, { normalScale: look.normal, roughness: look.roughness, tint: look.grain ? new THREE.Color(GRAIN_LIFT, GRAIN_LIFT, GRAIN_LIFT) : undefined });
-  if (!look.grain)
-    photoSet(look.photo)
-      .then(() => {
-        cloth.map = null;
-        cloth.needsUpdate = true;
-      })
-      .catch(() => {});
+  // la ropa es decoración: su trama baja cuando el mueble ya se ve (ver photoSetLater)
+  m = dressWith(cloth, look.photo, { normalScale: look.normal, roughness: look.roughness, tint: look.grain ? new THREE.Color(GRAIN_LIFT, GRAIN_LIFT, GRAIN_LIFT) : undefined, later: true, noMap: !look.grain });
   clothBatches.set(id, m);
   return m;
 }
@@ -1155,7 +1149,7 @@ function tinted(spec: string): THREE.MeshStandardMaterial {
     const gloss = spec.startsWith("gloss:");
     // "rug:": alfombra de lana, con su trama de verdad
     if (spec.startsWith("rug:")) {
-      m = dressWith(new THREE.MeshStandardMaterial({ color: spec.slice(4), roughness: 1, envMapIntensity: 0.2 }), "tela-lana", { normalScale: 1.4, roughness: 1 });
+      m = dressWith(new THREE.MeshStandardMaterial({ color: spec.slice(4), roughness: 1, envMapIntensity: 0.2 }), "tela-lana", { normalScale: 1.4, roughness: 1, later: true });
       tints.set(spec, m);
       return m;
     }
@@ -1176,20 +1170,13 @@ function tinted(spec: string): THREE.MeshStandardMaterial {
         sheenColor: new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.25),
         vertexColors: true,
       });
-      m = dressWith(cloth, look.photo, { normalScale: look.normal, roughness: look.roughness, tint: look.grain ? new THREE.Color(color).multiplyScalar(GRAIN_LIFT) : undefined });
+      // las telas lisas (una camisa, una remera) no llevan la trama pintada, solo su relieve:
+      // de lejos el grano de la foto se ve como motas. Es decoración: baja cuando el mueble ya se ve
+      m = dressWith(cloth, look.photo, { normalScale: look.normal, roughness: look.roughness, tint: look.grain ? new THREE.Color(color).multiplyScalar(GRAIN_LIFT) : undefined, later: true, noMap: !look.grain });
       // en el 3D rápido toda la ropa de una misma tela va en una sola tanda, con el color de cada
       // prenda por instancia (ver clothBatch); el modo foto sigue usando este material
       const as: BatchAs = { material: clothBatch(weave in CLOTH ? weave : "lino", plain), color: new THREE.Color(color) };
       m.userData.batchAs = as;
-      // las telas lisas (una camisa, una remera) no llevan la trama pintada, solo su relieve:
-      // de lejos el grano de la foto se ve como motas
-      if (!look.grain)
-        photoSet(look.photo)
-          .then(() => {
-            cloth.map = null;
-            cloth.needsUpdate = true;
-          })
-          .catch(() => {});
       tints.set(spec, m);
       return m;
     }
@@ -1204,7 +1191,7 @@ function tinted(spec: string): THREE.MeshStandardMaterial {
       m = dressWith(
         new THREE.MeshPhysicalMaterial({ color, roughness: 0.95, envMapIntensity: 0.35, sheen: 0.5, sheenRoughness: 0.6, sheenColor: new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.3) }),
         "tela-lino",
-        { normalScale: 1.2, roughness: 1, tint: new THREE.Color(color).multiplyScalar(1 / Math.pow(205 / 255, 2.2)) },
+        { normalScale: 1.2, roughness: 1, tint: new THREE.Color(color).multiplyScalar(1 / Math.pow(205 / 255, 2.2)), later: true },
       );
       tints.set(spec, m);
       return m;
@@ -1219,7 +1206,7 @@ function tinted(spec: string): THREE.MeshStandardMaterial {
     // "veneer:": muebles de la ambientación, en chapa de nogal teñida al color pedido
     if (spec.startsWith("veneer:")) {
       const color = spec.slice(7);
-      m = dressWith(new THREE.MeshStandardMaterial({ color, roughness: 0.6, envMapIntensity: 0.8 }), "nogal", { tint: tintFor("nogal", color), roughness: 0.6, normalScale: 0.6 });
+      m = dressWith(new THREE.MeshStandardMaterial({ color, roughness: 0.6, envMapIntensity: 0.8 }), "nogal", { tint: tintFor("nogal", color), roughness: 0.6, normalScale: 0.6, later: true });
       tints.set(spec, m);
       return m;
     }

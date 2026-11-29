@@ -43,6 +43,16 @@ const VENEER_FINISH = { roughness: 0.86, clearcoat: 0.22, clearcoatRoughness: 0.
  */
 const VENEER_RELIEF: Partial<Record<PhotoId, number>> = { nogal: 0.55, roble: 0.9 };
 /**
+ * Una placa enchapada nunca es pareja de punta a punta: cada hoja absorbió el
+ * barniz distinto y el tono y el brillo cambian en manchas largas, a lo largo
+ * de la veta. La foto armada (scripts/textures.mjs) ya trae hojas de tono
+ * distinto, pero se repite cada 2 m: esta variación, calculada en el
+ * sombreador sobre la medida real de la pieza, no se repite nunca y no pesa
+ * nada. ±4 % de tono y ±7 % de brillo, en manchas de 30 cm de ancho por 1,1 m
+ * de largo.
+ */
+const VENEER_MOTTLE = { amount: 0.04, rough: 0.07, cell: [0.3, 1.1] as [number, number] };
+/**
  * La melamina lisa: el papel impregnado lleva un poro de menos de un milímetro
  * (calculado en scripts/textures.mjs) que de cerca corta el reflejo, y un
  * brillo que varía apenas de punta a punta. El mapa de rugosidad promedia 0,8:
@@ -363,15 +373,17 @@ function ledLens() {
  * trama (que se repite cada 30 cm) va una variación suave de tono y de brillo
  * en manchas de unos 20 cm, calculada en el sombreador: no pesa nada y no se
  * repite. `amount`: cuánto cambia el tono (0,03 = ±3 %); `rough`: la
- * rugosidad. `cell`: el tamaño de las manchas, en metros.
+ * rugosidad. `cell`: el tamaño de las manchas, en metros; con dos valores,
+ * a lo ancho y a lo largo de la V (en una chapa, a través y a lo largo de la
+ * veta).
  */
-function mottled<T extends THREE.MeshStandardMaterial>(material: T, id: PhotoId, opts: { amount: number; rough?: number; cell?: number }): T {
+function mottled<T extends THREE.MeshStandardMaterial>(material: T, id: PhotoId, opts: { amount: number; rough?: number; cell?: number | [number, number] }): T {
   const tile = photoTile(id);
   const uniforms = {
     uMottle: { value: opts.amount },
     uMottleRough: { value: opts.rough ?? 0 },
     // las coordenadas del mapa van en vueltas de la foto: se pasan a manchas
-    uMottleScale: { value: tile / (opts.cell ?? 0.2) },
+    uMottleScale: { value: Array.isArray(opts.cell) ? new THREE.Vector2(tile / opts.cell[0], tile / opts.cell[1]) : new THREE.Vector2(1, 1).multiplyScalar(tile / (opts.cell ?? 0.2)) },
   };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -381,7 +393,7 @@ function mottled<T extends THREE.MeshStandardMaterial>(material: T, id: PhotoId,
         `#include <common>
 uniform float uMottle;
 uniform float uMottleRough;
-uniform float uMottleScale;
+uniform vec2 uMottleScale;
 float mdHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float mdNoise(vec2 p) {
   vec2 i = floor(p);
@@ -490,17 +502,32 @@ export function createKit(bodyId: string, doorId: string, fabric = "#cdbfa9", we
     });
     // chapa de verdad, proyectada según la medida de cada pieza. La foto ya viene en su tono
     // (scripts/textures.mjs): no se tiñe, que es lo que la dejaba anaranjada
-    if (photo) return dressWith(material, photo, { tint: WHITE, roughness: VENEER_FINISH.roughness, normalScale: VENEER_RELIEF[photo] ?? VENEER_FINISH.relief });
+    // encima, manchas suaves de tono y de brillo, largas a lo largo de la veta (ver VENEER_MOTTLE):
+    // la placa armada mide 2 m y en un placard de 2,4 m se repetiría igualita
+    if (photo) return dressWith(mottled(material, photo, VENEER_MOTTLE), photo, { tint: WHITE, roughness: VENEER_FINISH.roughness, normalScale: VENEER_RELIEF[photo] ?? VENEER_FINISH.relief });
     // la melamina lisa, con su poro fino y su brillo apenas desparejo
     return m.grain ? material : dressWith(material, "melamina", { roughness: MELAMINE.roughness, normalScale: MELAMINE.relief });
   };
+  let madeFabric: THREE.MeshPhysicalMaterial | null = null;
   const kit = {
     /** qué terminación va en los frentes: las piezas que la nombran la usan aunque no sean un frente */
     doorId,
-    /** tapizado: mate, sin brillo, con un tejido apenas marcado; el cuero, semimate con su graneado */
-    fabric: weave === "cuero" ? leather(fabric) : upholstery(fabric, weave),
-    /** hierro pintado de negro (pintura en polvo, con su piel de naranja fina): marcos y patas */
-    iron: dressWith(new THREE.MeshStandardMaterial({ color: "#1d1c1b", metalness: 0.55, roughness: 0.48, envMapIntensity: 0.8 }), "melamina", { roughness: 0.48 / ROUGH_MAP_MEAN, normalScale: 0.45 }),
+    /**
+     * tapizado: mate, sin brillo, con un tejido apenas marcado; el cuero, semimate con su graneado.
+     * Se arma la primera vez que una pieza lo pide: un placard o una mesa no bajan la trama de una
+     * tela que no usan antes de mostrarse (~300 KB menos hasta que aparece el mueble)
+     */
+    get fabric(): THREE.MeshPhysicalMaterial {
+      return (madeFabric ??= weave === "cuero" ? leather(fabric) : upholstery(fabric, weave));
+    },
+    /** libera el tapizado, si se llegó a armar */
+    disposeFabric: () => madeFabric?.dispose(),
+    /**
+     * hierro pintado de negro (pintura en polvo, con su piel de naranja fina): marcos y patas.
+     * Lo que se ve es la pintura, no el hierro: un dieléctrico (metalness 0), que refleja el 4 %
+     * de frente y más de costado. Con metalness 0,55 el negro se volvía un gris espejado.
+     */
+    iron: dressWith(new THREE.MeshStandardMaterial({ color: "#1b1a19", metalness: 0, roughness: 0.42, envMapIntensity: 0.9 }), "melamina", { roughness: 0.42 / ROUGH_MAP_MEAN, normalScale: 0.45 }),
     body: { v: surface(bodyId, "v"), u: surface(bodyId, "u") },
     door: { v: surface(doorId, "v", true, "door"), u: surface(doorId, "u", true, "door") },
     /** hojas con una terminación distinta a la del resto de los frentes */
@@ -508,10 +535,13 @@ export function createKit(bodyId: string, doorId: string, fabric = "#cdbfa9", we
     /** frentes de cajón con el color del cuerpo (van detrás de las puertas) */
     bodyFront: { v: surface(bodyId, "v", true, "front"), u: surface(bodyId, "u", true, "front") },
     back: backing(bodyId),
-    // aluminio cepillado: las rayas finas a lo largo de la pieza estiran el reflejo
-    metal: dressWith(new THREE.MeshStandardMaterial({ color: "#c9ccd0", metalness: 1, roughness: 0.32 }), "metal-cepillado", { roughness: 0.32 / ROUGH_MAP_MEAN, normalScale: 0.6 }),
-    // tirador de aluminio anodizado negro, también cepillado
-    handle: dressWith(new THREE.MeshStandardMaterial({ color: "#2a2a2a", metalness: 0.75, roughness: 0.28, transparent: true }), "metal-cepillado", { roughness: 0.3 / ROUGH_MAP_MEAN, normalScale: 0.45 }),
+    // aluminio cepillado: las rayas finas a lo largo de la pieza estiran el reflejo. El color de un
+    // metal es su reflejo de frente: el aluminio devuelve ~90 % (#f5f6f6 en sRGB); cepillado y con su
+    // óxido, algo menos. Con #c9ccd0 (55 %) los barrales y las patas se leían grises, como plástico
+    metal: dressWith(new THREE.MeshStandardMaterial({ color: "#dadde0", metalness: 1, roughness: 0.32 }), "metal-cepillado", { roughness: 0.32 / ROUGH_MAP_MEAN, normalScale: 0.6 }),
+    // tirador de aluminio anodizado negro, también cepillado: sigue siendo un metal (todo reflejo,
+    // teñido por el anodizado), no una mezcla de metal y pintura
+    handle: dressWith(new THREE.MeshStandardMaterial({ color: "#2e2f31", metalness: 1, roughness: 0.3, transparent: true }), "metal-cepillado", { roughness: 0.3 / ROUGH_MAP_MEAN, normalScale: 0.45 }),
     groove: new THREE.MeshStandardMaterial({ color: "#191714", roughness: 0.9, transparent: true }),
     // el espejo devuelve una habitación clara (ver roomReflection), apenas azulado como el vidrio plateado
     mirror: new THREE.MeshStandardMaterial({ color: "#eef2f3", metalness: 1, roughness: 0.03, envMap: roomReflection(), envMapIntensity: 0.95, transparent: true }),
@@ -521,7 +551,7 @@ export function createKit(bodyId: string, doorId: string, fabric = "#cdbfa9", we
       // el vidrio no oscurece el piso que tiene debajo
       userData: { noContact: true },
     }),
-    frame: dressWith(new THREE.MeshStandardMaterial({ color: "#b8bcc1", metalness: 1, roughness: 0.3, transparent: true }), "metal-cepillado", { roughness: 0.3 / ROUGH_MAP_MEAN, normalScale: 0.5 }),
+    frame: dressWith(new THREE.MeshStandardMaterial({ color: "#cdd0d4", metalness: 1, roughness: 0.3, transparent: true }), "metal-cepillado", { roughness: 0.3 / ROUGH_MAP_MEAN, normalScale: 0.5 }),
     led: ledLens(),
   };
   return kit;
@@ -595,8 +625,9 @@ export function frontMaterials(kit: MaterialKit): THREE.Material[] {
 
 export function disposeKit(kit: MaterialKit) {
   // las superficies de placa son compartidas entre juegos (ver `surfaces`): no se liberan acá
-  const all = [kit.back, kit.metal, kit.handle, kit.groove, kit.mirror, kit.glass, kit.frame, kit.led, kit.fabric, kit.iron];
+  const all = [kit.back, kit.metal, kit.handle, kit.groove, kit.mirror, kit.glass, kit.frame, kit.led, kit.iron];
   all.forEach((m) => m.dispose());
+  kit.disposeFabric();
 }
 
 let weave: THREE.CanvasTexture | null = null;
