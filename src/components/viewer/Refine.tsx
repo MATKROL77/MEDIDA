@@ -61,10 +61,16 @@ function refineParam(): { samples: number | null; force: boolean } {
   return Number.isFinite(n) && n >= 0 ? { samples: Math.round(n), force } : none;
 }
 
+/**
+ * Se lee al cargar el módulo (junto con el visor): el configurador reescribe la
+ * dirección con ?c=… antes de que se monte el lienzo, y ahí el parámetro ya no está.
+ */
+const PARAM = refineParam();
+
 export function Refine({ level, photoOn, bus, onPhoto, mobile, photoPixels, photoSamples }: Props) {
   const gl = useThree((s) => s.gl);
   const [capable] = useState(() => photoCapable(gl));
-  const [param] = useState(refineParam);
+  const param = PARAM;
   const off = param.samples === 0;
   const traceAuto = !photoOn && !off && capable && (level === "alta" || param.force);
   // al apagar "Realismo" el cartel tiene que enterarse aunque el trazado siga, ahora solo
