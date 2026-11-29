@@ -38,6 +38,8 @@ type Props = {
   ambient?: AmbientSpec;
   /** true con "Piso y paredes": el ambiente va armado */
   furnished?: boolean;
+  /** si ya se puede bajar la foto del piso: con piso o ambiente enseguida; sobre fondo liso, después de que el mueble se ve */
+  floored?: boolean;
 };
 
 /** un color de fondo, con la luz que tiene que traer para salir de ese color después de la curva de tonos */
@@ -280,7 +282,7 @@ function applyFloor(m: THREE.MeshStandardMaterial, look: FloorLook) {
  * con piso y paredes, la habitación (un tabique detrás, y un segundo si el
  * placard es en L).
  */
-export function Room({ min, max, walls, wall, floor, tone, assembly, ambient, furnished }: Props) {
+export function Room({ min, max, walls, wall, floor, tone, assembly, ambient, furnished, floored = true }: Props) {
   const anim = useSceneAnim();
   const camera = useThree((s) => s.camera);
   const camPos = useMemo(() => new THREE.Vector3(), []);
@@ -369,6 +371,9 @@ export function Room({ min, max, walls, wall, floor, tone, assembly, ambient, fu
     let alive = true;
     // en el estudio liso no hay piso propio: el mueble apoya en el fondo
     if (floor === "estudio") return;
+    // sobre fondo liso el piso no se ve: su foto (lo más pesado de la carga) espera a que el
+    // mueble ya esté a la vista, para no demorarlo
+    if (!floored) return;
     photoFloor(floor)
       .catch(() => drawnFloor(floor))
       .then((look) => {
@@ -379,7 +384,7 @@ export function Room({ min, max, walls, wall, floor, tone, assembly, ambient, fu
     return () => {
       alive = false;
     };
-  }, [floor, mats]);
+  }, [floor, mats, floored]);
 
   useFrame((_, dt) => {
     const d = clampDt(dt);

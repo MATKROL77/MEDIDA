@@ -680,7 +680,7 @@ export function wallsOf(props: Pick<ViewerProps, "assembly" | "config">): Walls 
 
 const DORMITORIO: AmbientSpec = { id: "dormitorio" };
 
-function Wardrobe({ props, kit, hq }: { props: ViewerProps; kit: MaterialKit; hq: boolean }) {
+function Wardrobe({ props, kit, hq, revealed }: { props: ViewerProps; kit: MaterialKit; hq: boolean; revealed: boolean }) {
   const anim = useSceneAnim();
   const walls = wallsOf(props);
   // las caras metidas en ranuras (entre frentes, detrás de ellos): van en sombra
@@ -747,6 +747,8 @@ function Wardrobe({ props, kit, hq }: { props: ViewerProps; kit: MaterialKit; hq
         assembly={props.assembly}
         ambient={props.ambient ?? DORMITORIO}
         furnished={props.environment.mode === "room"}
+        // sobre fondo liso, la foto del piso baja después de que el mueble se ve
+        floored={props.environment.mode !== "studio" || revealed}
       />
       {/* sombra de apoyo: lo que hace que el mueble pise el piso en vez de flotar */}
       <Grounding assembly={props.assembly} hq={hq} strength={props.environment.mode === "studio" ? 1 : 0.7} />
@@ -1116,7 +1118,7 @@ function SceneContents(props: ContentsProps) {
         <Mounted onMount={gate.onEnv} />
       </Suspense>
       <KeyLight span={span} shape={props.config.shape} rich={!!props.confine} mapSize={settings.shadowMapSize} />
-      {gate.open && <Wardrobe props={props} kit={kit} hq={hq} />}
+      {gate.open && <Wardrobe props={props} kit={kit} hq={hq} revealed={props.revealed} />}
       <Warmup active={gate.open} extra={extra} onDone={onWarm} />
       <SelectionWarm />
       {warm && <Ready onReady={ready} />}
