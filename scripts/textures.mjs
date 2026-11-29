@@ -481,6 +481,18 @@ const KTX2_UASTC_NORMALS = new Set([]);
 /** lado máximo del relieve en UASTC: a 2048 pesa casi 3 MB y de cerca no se ve más */
 const KTX2_UASTC_MAX = 1024;
 
+/**
+ * Lado máximo de algunos KTX2, para que lo que baja hasta que aparece el mueble
+ * no pase de lo pedido (4 MB en total). El WebP de respaldo queda como estaba.
+ * - el relieve del roble: a 2048 (dos píxeles por milímetro) pesaba 640 KB en
+ *   ETC1S; a 1024 son 210 KB y el poro, a un píxel por milímetro, se sigue
+ *   leyendo a la distancia de un catálogo.
+ * - los pisos de tablas: a 2048 pesaban 600–700 KB. El piso se ve de lejos y
+ *   acompaña: a 1024 queda en unos 3 mm por píxel, lo que mide un píxel de la
+ *   pantalla al piso en la vista de siempre.
+ */
+const KTX2_MAX = { "roble-nor": 1024, "piso-madera": 1024, "piso-pinotea": 1024 };
+
 const pot = (v) => 2 ** Math.round(Math.log2(v));
 
 async function ktx2All() {
@@ -498,6 +510,11 @@ async function ktx2All() {
     const uastc = kind === "normal" && KTX2_UASTC_NORMALS.has(id);
     let w = pot(meta.width);
     let h = pot(meta.height);
+    const cap = KTX2_MAX[f.replace(/\.webp$/, "")];
+    if (cap) {
+      w = Math.min(w, cap);
+      h = Math.min(h, cap);
+    }
     if (uastc) {
       w = Math.min(w, KTX2_UASTC_MAX);
       h = Math.min(h, KTX2_UASTC_MAX);
