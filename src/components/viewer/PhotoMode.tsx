@@ -185,6 +185,8 @@ export function PhotoMode({ enabled, trigger = "self", appearAt = 0.85, bus, onS
     building: false,
     /** la copia del último cuadro del 3D, para el fundido */
     snap: null as THREE.FramebufferTexture | null,
+    /** el fundido es sobre la copia (solo en el refinado automático: con "Realismo" dibuja el compositor) */
+    useSnap: false,
     snapQuad: null as FullScreenQuad | null,
     /** muestras pedidas a este armado (el de "Realismo" y el automático piden distinto) */
     want: samples,
@@ -248,6 +250,7 @@ export function PhotoMode({ enabled, trigger = "self", appearAt = 0.85, bus, onS
   const stop = () => {
     const s = st.current;
     s.poked = false;
+    s.useSnap = false;
     if (!s.active) return;
     s.active = false;
     s.drawn = -1;
@@ -320,7 +323,7 @@ export function PhotoMode({ enabled, trigger = "self", appearAt = 0.85, bus, onS
       const autoClear = renderer.autoClear;
       renderer.autoClear = false;
       // en el refinado automático el compositor no dibuja: el fundido es sobre la copia del último cuadro
-      if (opacity < 1 && s.snap && s.snapQuad) drawSnap(renderer);
+      if (opacity < 1 && s.useSnap) drawSnap(renderer);
       denoise.render(renderer);
       renderer.autoClear = autoClear;
     };
@@ -546,6 +549,7 @@ export function PhotoMode({ enabled, trigger = "self", appearAt = 0.85, bus, onS
         s.builtCam = cam;
       } else pt.reset();
       takeSnap();
+      s.useSnap = true;
       s.size = `${buf.x}x${buf.y}`;
       s.poked = false;
       pt.pausePathTracing = false;

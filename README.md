@@ -271,9 +271,12 @@ tiempo. Está en `useScrollShrink` (`src/components/controls.tsx`).
   cuerpos. El puff va pegado al frente del asiento.
 - **Decoración escaneada**: los jarrones, libros, cuencos, plantas,
   portarretratos y almohadones son modelos de Poly Haven (CC0), escaneados o
-  hechos por artistas, optimizados para la web (`npm run models`,
-  `scripts/models.mjs`: texturas WebP de 512 px y geometría con meshopt) y
-  bajados solo cuando la escena los usa. Se apoyan a su medida real
+  hechos por artistas, optimizados para la web (`npm run models:build`,
+  `scripts/models/build.mjs`; cómo tiene que venir un modelo y cuánto puede
+  pesar: [`docs/model-spec.md`](./docs/model-spec.md)) y bajados solo cuando
+  la escena los usa: primero una versión liviana (`<id>.lod1.glb`) y después
+  la definitiva, que la reemplaza en el mismo lugar sin que el objeto
+  desaparezca; en calidad baja queda la liviana. Se apoyan a su medida real
   (`src/lib/decor-models.ts`); un estante chico los achica enteros, nunca los
   deforma. Son ambientación: no entran en el despiece ni en el precio.
   Créditos en `public/models/CREDITOS.md`.
@@ -413,6 +416,17 @@ tiempo. Está en `useScrollShrink` (`src/components/controls.tsx`).
   vea grano, la foto tapa el 3D recién con el 85 % de sus pasadas, filtrada;
   hasta ahí se ve el 3D de siempre con el porcentaje. Necesita WebGL 2 con
   texturas de punto flotante: si no hay, queda el 3D rápido.
+- **Refinado al quedar quieto** (`Refine.tsx`): sin apretar nada, cuando el
+  visor se duerme (la señal de quieto del `Sleeper`, `stillness` en
+  `@umbral/render-kit`) la imagen mejora sola. En calidad alta arranca el mismo
+  trazado de rayos, con menos pasadas (220; 90 en un teléfono) y apareciendo
+  desde el 60 % con un fundido sobre la copia del último cuadro; mientras
+  calcula, el compositor de efectos no dibuja. En media se promedian 16 cuadros
+  (8 en un teléfono) con la cámara corrida una fracción de píxel: cantos sin
+  serrucho y sombras sin granulado. En baja, nada. Un toque, la rueda, una
+  tecla, un giro o cualquier cambio de lo que se ve lo cortan en el mismo
+  cuadro. Con "Realismo" prendido manda el botón. `?refino=0` lo apaga y
+  `?refino=<pasadas>` fija las pasadas del trazado (para medir).
 
 ## El configurador de placares
 
@@ -538,7 +552,8 @@ requiere adaptación. Los precios de la demo son de muestra
   termina de bajar lo despiertan (`Sleeper` en `Scene.tsx`).
 - Tope de unos 2,4 millones de píxeles en el 3D, oclusión a media
   resolución: en una pantalla Retina grande no dibuja al doble de densidad.
-- El trazado de rayos ("Realismo") se baja recién al prenderlo.
+- El trazado de rayos se baja recién al prenderlo ("Realismo") o, en calidad
+  alta, la primera vez que la escena queda quieta.
 - Texturas, modelos y la foto del estudio se guardan un día en el navegador
   (`public/_headers`).
 - Las imágenes del sitio son capturas reales del configurador en WebP
