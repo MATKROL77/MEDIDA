@@ -13,7 +13,7 @@
  *   suaves y de la oclusión se alisa. Cuesta lo que cuestan esos pocos cuadros.
  * - baja: nada.
  *
- * Cualquier toque, giro o cambio corta en el mismo cuadro y vuelve el 3D de
+ * Cualquier toque, giro o cambio corta en el cuadro siguiente y vuelve el 3D de
  * siempre: cortar es soltar una bandera, sin armar ni liberar nada. Con
  * "Realismo" prendido manda el botón, como siempre: el refinado automático no
  * se mete. `?refino=0` en la dirección lo apaga (para comparar),

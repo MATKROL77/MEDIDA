@@ -21,7 +21,7 @@
  *   pedirlos al terminar. Mientras calcula el compositor de efectos no dibuja
  *   (la placa queda para el trazado): en pantalla queda el último cuadro del 3D,
  *   copiado, y sobre esa copia aparece la foto con un fundido. Un toque, un giro
- *   o un cambio lo corta en el mismo cuadro.
+ *   o un cambio lo corta en el cuadro siguiente.
  */
 
 import { useFrame, useThree } from "@react-three/fiber";

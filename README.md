@@ -424,8 +424,8 @@ tiempo. Está en `useScrollShrink` (`src/components/controls.tsx`).
   calcula, el compositor de efectos no dibuja. En media se promedian 16 cuadros
   (8 en un teléfono) con la cámara corrida una fracción de píxel: cantos sin
   serrucho y sombras sin granulado. En baja, nada. Un toque, la rueda, una
-  tecla, un giro o cualquier cambio de lo que se ve lo cortan en el mismo
-  cuadro. Con "Realismo" prendido manda el botón. `?refino=0` lo apaga y
+  tecla, un giro o cualquier cambio de lo que se ve lo cortan en el cuadro
+  siguiente. Con "Realismo" prendido manda el botón. `?refino=0` lo apaga,
   `?refino=<pasadas>` fija las pasadas del trazado y `?refino=traza<pasadas>`
   lo usa en cualquier nivel (para medir en un equipo sin placa).
 
