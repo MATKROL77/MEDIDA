@@ -30,8 +30,14 @@ const MM = 0.001;
  * o de un mueble de TV se veía igual prendido que apagado)
  */
 const GAIN = 0.35;
-/** la cortina (lo que la tira alumbra en el aire del hueco) pesa menos que las caras */
-const AIR_GAIN = 0.06;
+/**
+ * la cortina: lo que la tira alumbra en el aire del hueco, o sea la ropa y los
+ * objetos que se ven por la boca. Con las luces prendidas el ambiente baja a la
+ * mitad (`DUSK` en Scene.tsx): con 0,06 la ropa quedaba más oscura que con las
+ * luces apagadas, como si la tira no la tocara. Con 0,16, junto a la tira sale
+ * más clara que de día y a medio metro, apenas más oscura: la luz cae de arriba
+ */
+const AIR_GAIN = 0.16;
 /** el resplandor del difusor sobre la placa que lleva la tira, pegado al perfil */
 const HALO_GAIN = 1.6;
 /** tope de cuánto se aclara una placa pegada a la tira: no se quema (la curva neutra aprieta el resto) */
@@ -100,11 +106,9 @@ void main() {
     e = gate * (a * (u2 / d2 - u1 / d1) / r2 + ${END.toFixed(3)} * vAim.x * (1.0 / d1 - 1.0 / d2)) * ${GAIN.toFixed(4)};
   }
   e = max(e, 0.0) * fade(vEdge.x, vUv.x) * fade(vEdge.y, 1.0 - vUv.x) * fade(vEdge.z, vUv.y) * fade(vEdge.w, 1.0 - vUv.y);
-  // cerca de la tira la luz se aprieta en vez de quemar
+  // cerca de la tira la luz se aprieta en vez de quemar. Sin grano: la escena se dibuja en
+  // un búfer de medio flotante (el del compositor), el degradé no hace escalones antes del final
   float lift = ${CEILING.toFixed(2)} * (1.0 - exp(-e / ${CEILING.toFixed(2)}));
-  // un grano mínimo: un degradé tan suave, sobre una placa lisa, si no hace escalones
-  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
-  lift *= 1.0 + grain * 0.03;
   gl_FragColor = vec4(tint * lift * strength, 1.0);
 }
 `;
