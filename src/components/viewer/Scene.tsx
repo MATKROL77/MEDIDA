@@ -116,8 +116,16 @@ const LIGHT = { environment: 0.72, sky: 1.15, key: 2.2 } as const;
  * La curva de tonos y la exposición del 3D rápido. Neutra (la de Khronos para
  * mostrar productos): los colores salen como son y solo se aprietan los
  * brillos; una melamina blanca se lee blanca, sin quemarse.
+ *
+ * Se probó AgX (three la trae): con la misma luz, una melamina blanca a plena
+ * luz sale gris (201 de 255 contra 239 con la neutra) y, si se sube la
+ * exposición hasta que el blanco vuelva (×1,5), las maderas se lavan: un roble
+ * pasa de (181, 142, 100) a (193, 171, 148) y un nogal, de (117, 80, 50) a
+ * (156, 127, 107), lechoso. AgX está hecha para luces que se pasan mucho
+ * (atardeceres, neones), no para mostrar el color de un material. Capturas en
+ * la carpeta de la fase 2 (luz).
  */
-const TONE = { mode: ToneMappingMode.NEUTRAL, exposure: 1, agxExposure: 1.5 } as const;
+const TONE = { mode: ToneMappingMode.NEUTRAL, exposure: 1 } as const;
 /**
  * Cómo se gira la foto del estudio alrededor del mueble (del lado de la luz
  * principal; del otro, en espejo). Tal como viene, el fondo blanco grande del
@@ -613,27 +621,19 @@ function useShown(bus: PhotoBus) {
 
 /**
  * El post-procesado de cada nivel de calidad (`QUALITY` de @umbral/render-kit):
- * - alta: oclusión completa, suavizado por hardware (MSAA ×2);
+ * - alta: oclusión completa a toda resolución, suavizado por hardware (MSAA ×2);
  * - media: la oclusión rápida y SMAA (un pase barato en lugar del MSAA);
  * - baja: sin oclusión (es lo más caro) salvo en los ambientes armados, donde
  *   sin ella un tapizado parece plástico, y SMAA.
- * El resplandor de los LED queda en los tres.
+ * El resplandor de los LED queda en los tres. En ninguno: granulado (el ruido
+ * de película ensucia las melaminas lisas), reflejos en pantalla (SSR: en un
+ * mueble mate casi no se ven, cuestan un pase entero y titilan al girar) ni
+ * desenfoque de foco (deja borrosa justo la parte del mueble que se mira).
  */
-// PRUEBA (se saca): ?tono=agx|neutral&expo=1.2 para comparar curvas en capturas
-const TONE_TEST = (() => {
-  if (typeof window === "undefined") return null;
-  const q = new URLSearchParams(window.location.search);
-  const t = q.get("tono");
-  const e = Number(q.get("expo"));
-  return { mode: t === "agx" ? ToneMappingMode.AGX : t === "neutral" ? ToneMappingMode.NEUTRAL : null, exposure: e > 0 ? e : null };
-})();
-
 function Effects({ settings, rich, bus }: { settings: QualitySettings; rich: boolean; bus: PhotoBus }) {
   // mientras la foto tapa todo, el compositor no dibuja: la placa de video queda para el trazado
   const enabled = !useShown(bus);
-  const tone = TONE_TEST?.mode ?? TONE.mode;
-  const exposureValue = TONE_TEST?.exposure ?? (tone === ToneMappingMode.AGX ? TONE.agxExposure : TONE.exposure);
-  const exposure = useMemo(() => new ExposureEffect(exposureValue), [exposureValue]);
+  const exposure = useMemo(() => new ExposureEffect(TONE.exposure), []);
   // el resplandor es solo de los LED y de algún brillo del metal: ni el fondo liso ni un blanco a plena luz llegan
   const threshold = 1.45;
   // la oclusión marca los rincones y el apoyo, sin tapar los huecos: corta y suave, en un marrón oscuro
@@ -643,11 +643,12 @@ function Effects({ settings, rich, bus }: { settings: QualitySettings; rich: boo
   if (settings.ao === "full")
     return (
       <EffectComposer key={`full-${settings.msaa}`} enabled={enabled} multisampling={settings.msaa} enableNormalPass={false}>
-        <N8AO {...ao} intensity={rich ? 2.2 : 1.8} quality="medium" />
+        {/* a toda resolución: la línea del rincón y del apoyo sale nítida, sin el borde del sobremuestreo */}
+        <N8AO {...ao} halfRes={false} intensity={rich ? 2.2 : 1.8} quality="medium" />
         {bloom}
         <Vignette offset={0.3} darkness={0.2} />
         <primitive object={exposure} />
-        <ToneMapping mode={tone} />
+        <ToneMapping mode={TONE.mode} />
         {settings.msaa ? <></> : <SMAA />}
       </EffectComposer>
     );
@@ -662,7 +663,7 @@ function Effects({ settings, rich, bus }: { settings: QualitySettings; rich: boo
       {bloom}
       <Vignette offset={0.3} darkness={0.2} />
       <primitive object={exposure} />
-      <ToneMapping mode={tone} />
+      <ToneMapping mode={TONE.mode} />
       {settings.msaa ? <></> : <SMAA />}
     </EffectComposer>
   );

@@ -12,18 +12,30 @@ import { AIR_REACH, END, GATE, HALO_REACH, SOFT, washMesh } from "@/lib/led";
  *
  * Es un truco del 3D rápido (`userData.fake`): el trazado de rayos no lo ve,
  * ahí cada tira es una luz de área.
+ *
+ * Por qué no luces de área (`RectAreaLight`) en el 3D rápido: three escribe la
+ * cantidad de luces dentro de cada programa, así que agregar o sacar un módulo
+ * con luz (o prenderlas) recompila todos los materiales del mueble, con cuadros
+ * de cientos de milisegundos; y cada luz se paga en cada píxel de cada material
+ * iluminado (un placard en L lleva decenas de tiras). Sin sombras, además, la
+ * luz de una tira pasaría a través de los estantes. El lavado cuesta un dibujo
+ * por mueble (todas las tiras van en tanda) y no cambia ningún programa.
  */
 
 const MM = 0.001;
 
-/** cuánto aclara la luz lo que toca, por unidad de luz que llega */
-const GAIN = 0.26;
+/**
+ * cuánto aclara la luz lo que toca, por unidad de luz que llega. Con 0,26 la luz
+ * casi no se notaba sobre las maderas oscuras (el nicho de nogal de un respaldo
+ * o de un mueble de TV se veía igual prendido que apagado)
+ */
+const GAIN = 0.35;
 /** la cortina (lo que la tira alumbra en el aire del hueco) pesa menos que las caras */
-const AIR_GAIN = 0.045;
+const AIR_GAIN = 0.06;
 /** el resplandor del difusor sobre la placa que lleva la tira, pegado al perfil */
 const HALO_GAIN = 1.6;
-/** tope de cuánto se aclara una placa pegada a la tira: no se quema */
-const CEILING = 1.6;
+/** tope de cuánto se aclara una placa pegada a la tira: no se quema (la curva neutra aprieta el resto) */
+const CEILING = 2;
 
 const VERTEX = /* glsl */ `
 #include <common>
