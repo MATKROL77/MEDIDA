@@ -3,9 +3,10 @@
  * public/models/src/<id>/ (glTF o GLB, ver docs/model-spec.md) arma, en
  * public/models/:
  *
- * - `<id>.glb`: el definitivo (LOD 0). Geometría sin repetidos y soldada,
- *   simplificada solo si se pasa del presupuesto de triángulos, texturas WebP
- *   de 512 px y geometría comprimida con meshopt (el decodificador viaja en el
+ * - `<id>.glb`: el definitivo (LOD 0). Geometría sin repetidos, soldada y
+ *   unida por material, simplificada solo si se pasa del presupuesto de
+ *   triángulos, texturas WebP de 512 px y geometría cuantizada y comprimida
+ *   con meshopt (el decodificador viaja en el
  *   propio JS del sitio: no se baja nada de otro lado).
  * - `<id>.lod1.glb`: el liviano (LOD 1), lo primero que se baja y lo único en
  *   el nivel de calidad bajo. Simplificado a un octavo o al presupuesto, con
@@ -29,7 +30,7 @@ import { fileURLToPath } from "node:url";
 
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from "@gltf-transform/extensions";
-import { dedup, getBounds, meshopt, prune, simplify, textureCompress, weld } from "@gltf-transform/functions";
+import { dedup, flatten, getBounds, join, meshopt, prune, simplify, textureCompress, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 
@@ -138,7 +139,8 @@ async function finish(doc, size) {
   await doc.transform(
     prune(),
     textureCompress({ encoder: sharp, targetFormat: "webp", resize: [size, size], quality: 82 }),
-    meshopt({ encoder: MeshoptEncoder, level: "medium" }),
+    // "high": además de comprimir, cuantiza (posiciones y normales en enteros); el visor las vuelve a pasar a decimales
+    meshopt({ encoder: MeshoptEncoder, level: "high" }),
   );
   doc.createExtension(EXTMeshoptCompression).setRequired(true);
 }
@@ -162,7 +164,8 @@ for (const m of MODELS) {
   }
   if (only.length && !only.includes(m.id)) continue;
   const original = triangles(base);
-  await base.transform(dedup(), weld());
+  // sin repetidos, sin jerarquía y con las mallas del mismo material juntas: menos llamadas de dibujo
+  await base.transform(dedup(), flatten(), join(), weld());
 
   // LOD 1: se arma de una copia antes de comprimir el definitivo
   const low = await io.readJSON(await io.writeJSON(base));
