@@ -191,6 +191,17 @@ function printTexture(variant: number, w: number, h: number): THREE.CanvasTextur
 
 const FRAMES = ["#a98557", "#2a2a2b", "#efece6", "#8b6a45"];
 
+/**
+ * Las texturas dibujadas, una vez por variante: dibujar una alfombra lleva
+ * unos milisegundos y no se repite al cambiar una medida del mueble.
+ */
+const drawn = new Map<string, THREE.CanvasTexture>();
+function cached(key: string, make: () => THREE.CanvasTexture) {
+  let t = drawn.get(key);
+  if (!t) drawn.set(key, (t = make()));
+  return t;
+}
+
 /** una caja (m) como geometría ya movida a su lugar: para unir varias en una sola malla */
 const boxAt = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
@@ -254,18 +265,21 @@ function makeMaterials() {
 /** una cosa del ambiente con su forma */
 function Item({ item, mats, segments, lowPoly }: { item: AmbientItem; mats: Mats; segments: number; lowPoly: boolean }) {
   const [w, h, d] = item.size.map((v) => v * MM);
+  const y0 = item.position[1];
   const built = useMemo(() => {
     const dispose: { dispose(): void }[] = [];
     const keep = <T extends { dispose(): void }>(x: T) => (dispose.push(x), x);
     let node: React.ReactNode = null;
     if (item.kind === "alfombra") {
-      const map = keep(rugTexture(item.variant));
+      const map = cached(`rug:${item.variant}`, () => rugTexture(item.variant));
       const mat = keep(new THREE.MeshStandardMaterial({ map, roughness: 1 }));
       node = <mesh geometry={keep(rugGeometry(w, d, h))} material={mat} receiveShadow />;
     } else if (item.kind === "cuadro") {
       const bar = Math.min(w, h) * 0.035 + 0.012;
       const frame = keep(new THREE.MeshStandardMaterial({ color: FRAMES[item.variant % FRAMES.length], roughness: 0.55 }));
-      const print = keep(new THREE.MeshStandardMaterial({ map: keep(printTexture(item.variant, w - 2 * bar, h - 2 * bar)), roughness: 0.85 }));
+      const pw = w - 2 * bar;
+      const ph = h - 2 * bar;
+      const print = keep(new THREE.MeshStandardMaterial({ map: cached(`print:${item.variant}:${(pw / ph).toFixed(2)}`, () => printTexture(item.variant, pw, ph)), roughness: 0.85 }));
       node = (
         <group position={[0, h / 2, d / 2]}>
           <mesh geometry={keep(frameGeometry(w, h, d, bar))} material={frame} castShadow receiveShadow />
@@ -294,18 +308,19 @@ function Item({ item, mats, segments, lowPoly }: { item: AmbientItem; mats: Mats
       );
     } else if (item.kind === "colgante") {
       // el cable sube hasta el techo (2,9 m), desde la tapa de la lámpara
-      const top = 2.9 - (item.position[1] * MM + h);
+      const top = 2.9 - (y0 * MM + h);
       node = (
         <>
-          <Model id="lampara-colgante" size={item.size} />
+          <Model id="lampara-colgante" size={[w / MM, h / MM, d / MM]} />
           {top > 0 && <mesh geometry={keep(new THREE.CylinderGeometry(0.0025, 0.0025, top, 6).translate(0, h + top / 2, 0))} material={mats.cord} />}
         </>
       );
     } else if (item.kind === "planta") {
-      node = <Model id={lowPoly ? "planta-alta-lod" : "planta-alta"} lod={lowPoly ? undefined : "planta-alta-lod"} size={item.size} />;
+      node = <Model id={lowPoly ? "planta-alta-lod" : "planta-alta"} lod={lowPoly ? undefined : "planta-alta-lod"} size={[w / MM, h / MM, d / MM]} />;
     }
     return { node, dispose };
-  }, [item.kind, item.variant, w, h, d, mats, segments, lowPoly, item.size, item.position]);
+    // solo lo que cambia la forma: moverse de lugar no rehace nada
+  }, [item.kind, item.variant, w, h, d, y0, mats, segments, lowPoly]);
   useEffect(() => () => built.dispose.forEach((x) => x.dispose()), [built]);
   return <>{built.node}</>;
 }
