@@ -1,8 +1,12 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+
+import type { Assembly } from "@/lib/assembly";
+import { ambientPlan, contentBoxes, ROOM, type AmbientSpec } from "@/lib/ambient";
+import type { AmbientItem, Box } from "@umbral/render-kit-interiors";
 
 import { clampDt, SOFT, SpringVec, useSceneAnim } from "./anim";
 export { WALL_COLORS } from "./constants";
@@ -12,6 +16,8 @@ import { MM } from "./PartNode";
 import { neutralInverse } from "@/lib/tone";
 
 import { dressWith, photoColor, photoSet, PHOTOS, type PhotoId } from "./photo";
+import { RoomDecor } from "./RoomDecor";
+import { blankAO, useRoomBake } from "./roomBake";
 
 export type Walls = "none" | "back" | "l-left" | "l-right";
 
@@ -25,6 +31,12 @@ type Props = {
   floor: FloorType;
   /** el color del fondo liso: la pared del estudio sale de ese tono */
   tone: string;
+  /** el mueble: de ahí salen el ambiente armado y lo que oscurece las paredes */
+  assembly?: Assembly;
+  /** qué ambiente se arma con "Piso y paredes" (dormitorio, living, comedor) */
+  ambient?: AmbientSpec;
+  /** true con "Piso y paredes": el ambiente va armado */
+  furnished?: boolean;
 };
 
 /** un color de fondo, con la luz que tiene que traer para salir de ese color después de la curva de tonos */
@@ -141,18 +153,30 @@ function coveGeometry(): THREE.BufferGeometry {
   // el ciclorama desaparece. La caída de luz hacia el fondo la da la luz misma
   return new THREE.LatheGeometry(pts, 128);
 }
-const WALL_HEIGHT = 2900;
+const WALL_HEIGHT = ROOM.wallHeight;
 const WALL_THICK = 110;
 /** cuánto sobra el tabique a cada lado del mueble */
-const WALL_MARGIN = 1500;
+const WALL_MARGIN = ROOM.margin;
 /** el tabique más angosto que se dibuja (mm) */
-const MIN_WALL = 5800;
+const MIN_WALL = ROOM.minWall;
 /** el zócalo: una tabla pintada al pie de la pared, que es lo que la hace pared y no un panel */
 const SKIRT_HEIGHT = 80;
 const SKIRT_THICK = 14;
 
 /** lo que aparece y desaparece con el ambiente */
-const FADING = ["floor", "wall", "skirt", "cove"] as const;
+const FADING = ["floor", "wall", "wallLeft", "wallRight", "skirt", "cove"] as const;
+
+/**
+ * Pintura mate sobre revoque: no devuelve brillo (el mapa de la foto promedia
+ * 0,62: con 1,45 queda en ~0,9) y el relieve del rodillo apenas se adivina
+ * cuando la luz pega de costado. Arranca con un mapa de oclusión blanco: el
+ * horneado (ver roomBake.ts) lo cambia sin recompilar el shader.
+ */
+function wallMaterial(color: string) {
+  return dressWith(new THREE.MeshStandardMaterial({ color, roughness: 0.95, transparent: true, aoMap: blankAO() }), "pared", { normalScale: 0.5, roughness: 1.45, project: true });
+}
+
+
 
 type FloorLook = { map: THREE.Texture | null; normalMap: THREE.Texture | null; roughnessMap: THREE.Texture | null; roughness: number; relief: number; color: THREE.Color };
 
@@ -257,8 +281,10 @@ function applyFloor(m: THREE.MeshStandardMaterial, look: FloorLook) {
  * con piso y paredes, la habitación (un tabique detrás, y un segundo si el
  * placard es en L).
  */
-export function Room({ min, max, walls, wall, floor, tone }: Props) {
+export function Room({ min, max, walls, wall, floor, tone, assembly, ambient, furnished }: Props) {
   const anim = useSceneAnim();
+  const camera = useThree((s) => s.camera);
+  const camPos = useMemo(() => new THREE.Vector3(), []);
 
   const back = walls !== "none";
   const left = walls === "l-left";
@@ -288,12 +314,13 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
     const first = { map: plain.map, roughness: plain.roughness, color: plain.color };
     const fade = fadeTexture();
     return {
-      floor: new THREE.MeshStandardMaterial({ ...first, alphaMap: fade, transparent: true }),
+      floor: new THREE.MeshStandardMaterial({ ...first, alphaMap: fade, transparent: true, aoMap: blankAO() }),
       /** el piso nuevo entra con un fundido encima del anterior */
-      floorNext: new THREE.MeshStandardMaterial({ ...first, alphaMap: fade, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
-      // pintura mate sobre revoque: no devuelve brillo (el mapa de la foto promedia 0,62: con 1,45
-      // queda en ~0,9) y el relieve del rodillo apenas se adivina cuando la luz pega de costado
-      wall: dressWith(new THREE.MeshStandardMaterial({ color: wall, roughness: 0.95, transparent: true }), "pared", { normalScale: 0.5, roughness: 1.45, project: true }),
+      floorNext: new THREE.MeshStandardMaterial({ ...first, alphaMap: fade, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, aoMap: blankAO() }),
+      wall: wallMaterial(wall),
+      /** cada pared con su material: cada una lleva su oclusión horneada */
+      wallLeft: wallMaterial(wall),
+      wallRight: wallMaterial(wall),
       // esmalte satinado, apenas más claro que la pared
       skirt: new THREE.MeshStandardMaterial({ color: "#f3f0ea", roughness: 0.5, transparent: true }),
       // sobre fondo liso, la sombra de la luz principal: un marrón muy oscuro, como la del contacto
@@ -321,6 +348,12 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
+
+  // el ambiente armado: qué va y dónde, y las cajas del mueble (para no taparlo y para la oclusión)
+  const content = useMemo(() => (assembly ? contentBoxes(assembly) : { furniture: [] as Box[], decor: [] as Box[] }), [assembly]);
+  const items = useMemo<AmbientItem[]>(() => (assembly && ambient && furnished ? ambientPlan(assembly, ambient, walls) : []), [assembly, ambient, furnished, walls]);
+  const target0 = target.join(":");
+  const bakeAO = useRoomBake({ mats, target, key: target0, walls, content, items, ready: walls !== "none", floorSize: FLOOR_SIZE });
 
   const wallColor = useRef(new THREE.Color(wall));
   useEffect(() => {
@@ -361,14 +394,19 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
     // la pared de verdad (con su pintura y su zócalo) va con el piso; sobre fondo liso, la del estudio
     const roomWall = wallOn * floorOn;
     const plainWall = back ? wallOn * (1 - floorOn) : 0;
-    const amount = { floor: floorOn, cove: floorOn, wall: roomWall, skirt: roomWall };
+    const amount = { floor: floorOn, cove: floorOn, wall: roomWall, wallLeft: roomWall, wallRight: roomWall, skirt: roomWall };
     // el piso y el fondo quedan quietos bajo la cámara: el mueble se centra corriéndose (ver
     // `Centered`) y el piso deshace ese corrimiento. Así el borde donde el piso se pierde
     // queda igual de lejos para todos lados, también con un sillón en el medio del ambiente,
     // y la veta no se desliza cuando cambia una medida
     const shift = root.current?.parent?.position;
     if (shift && ground.current) ground.current.position.set(-shift.x, 0, -shift.z);
-    mats.wall.color.lerp(wallColor.current, 1 - Math.exp(-d * 6));
+    for (const m of [mats.wall, mats.wallLeft, mats.wallRight]) m.color.lerp(wallColor.current, 1 - Math.exp(-d * 6));
+    // el piso no se mueve con el mueble (ver arriba): la oclusión horneada sí, se corre con él
+    if (ground.current) bakeAO.place(ground.current.position);
+    // una pared que queda entre la cámara y el mueble (al girar alrededor de una mesa) no se dibuja
+    const cam = root.current ? root.current.worldToLocal(camPos.copy(camera.position)) : null;
+    const behind = (axis: "x" | "z", at: number, sign: 1 | -1) => !!cam && (cam[axis] - at * MM) * sign < 0;
     for (const m of FADING) {
       const material = mats[m];
       const k = amount[m];
@@ -417,20 +455,23 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
     catcher.place(((l + r) / 2) * MM, ((zb + zf) / 2) * MM + 7, zb * MM, plainWall > 0.5 ? top - STUDIO_FADE.top : 0);
     const h = WALL_HEIGHT * MM;
     const t = WALL_THICK * MM;
+    const backOn = back && !behind("z", zb, 1);
+    const leftOn = left && !behind("x", l, 1);
+    const rightOn = right && !behind("x", r, -1);
     if (backWall.current) {
-      backWall.current.visible = back;
+      backWall.current.visible = backOn;
       backWall.current.position.set(((l + r) / 2) * MM, h / 2, zb * MM - t / 2);
       backWall.current.scale.set((r - l + (left || right ? WALL_THICK : 0)) * MM, h, t);
       if (left) backWall.current.position.x -= t / 2;
       if (right) backWall.current.position.x += t / 2;
     }
     if (leftWall.current) {
-      leftWall.current.visible = left;
+      leftWall.current.visible = leftOn;
       leftWall.current.position.set(l * MM - t / 2, h / 2, ((zb + zf) / 2) * MM);
       leftWall.current.scale.set(t, h, (zf - zb) * MM);
     }
     if (rightWall.current) {
-      rightWall.current.visible = right;
+      rightWall.current.visible = rightOn;
       rightWall.current.position.set(r * MM + t / 2, h / 2, ((zb + zf) / 2) * MM);
       rightWall.current.scale.set(t, h, (zf - zb) * MM);
     }
@@ -438,17 +479,17 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
     const sh = SKIRT_HEIGHT * MM;
     const st = SKIRT_THICK * MM;
     if (backSkirt.current) {
-      backSkirt.current.visible = back;
+      backSkirt.current.visible = backOn;
       backSkirt.current.position.set(((l + r) / 2) * MM, sh / 2, zb * MM + st / 2);
       backSkirt.current.scale.set((r - l) * MM, sh, st);
     }
     if (leftSkirt.current) {
-      leftSkirt.current.visible = left;
+      leftSkirt.current.visible = leftOn;
       leftSkirt.current.position.set(l * MM + st / 2, sh / 2, ((zb + zf) / 2) * MM + st / 2);
       leftSkirt.current.scale.set(st, sh, (zf - zb) * MM - st);
     }
     if (rightSkirt.current) {
-      rightSkirt.current.visible = right;
+      rightSkirt.current.visible = rightOn;
       rightSkirt.current.position.set(r * MM - st / 2, sh / 2, ((zb + zf) / 2) * MM + st / 2);
       rightSkirt.current.scale.set(st, sh, (zf - zb) * MM - st);
     }
@@ -480,10 +521,10 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
       <mesh ref={backWall} material={mats.wall} receiveShadow castShadow>
         <boxGeometry args={[1, 1, 1]} />
       </mesh>
-      <mesh ref={leftWall} material={mats.wall} receiveShadow castShadow>
+      <mesh ref={leftWall} material={mats.wallLeft} receiveShadow castShadow>
         <boxGeometry args={[1, 1, 1]} />
       </mesh>
-      <mesh ref={rightWall} material={mats.wall} receiveShadow castShadow>
+      <mesh ref={rightWall} material={mats.wallRight} receiveShadow castShadow>
         <boxGeometry args={[1, 1, 1]} />
       </mesh>
       <mesh ref={backSkirt} material={mats.skirt} receiveShadow castShadow>
@@ -495,6 +536,7 @@ export function Room({ min, max, walls, wall, floor, tone }: Props) {
       <mesh ref={rightSkirt} material={mats.skirt} receiveShadow castShadow>
         <boxGeometry args={[1, 1, 1]} />
       </mesh>
+      {items.length > 0 && <RoomDecor items={items} furniture={content.furniture} />}
     </group>
   );
 }

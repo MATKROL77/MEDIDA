@@ -29,6 +29,7 @@ import { washMaterial } from "./ledWash";
 import { createPhotoBus, photoCapable, type PhotoBus, PhotoMode, type PhotoStatus } from "./PhotoMode";
 import { photoSet, photosSettled, type PhotoId } from "./photo";
 import { backdropColor, Room, type Walls } from "./Room";
+import type { AmbientSpec } from "@/lib/ambient";
 
 export type ViewName = "front" | "three" | "side" | "top" | "back";
 
@@ -43,6 +44,8 @@ export type ViewerProps = {
   lights: boolean;
   /** "studio": fondo liso; "floor": con piso; "room": piso y paredes */
   environment: { mode: "studio" | "floor" | "room"; wall: string; floor: FloorType };
+  /** el ambiente que se arma con "Piso y paredes" (dormitorio si no se dice: el placard) */
+  ambient?: AmbientSpec;
   view: { name: ViewName; nonce: number };
   onReady?: () => void;
   /** cuánto corrió el cliente cada hoja corrediza (mm); vacío = cerradas */
@@ -655,6 +658,8 @@ export function wallsOf(props: Pick<ViewerProps, "assembly" | "config">): Walls 
   return props.assembly.walls ?? (props.config.shape === "straight" ? "back" : props.config.shape);
 }
 
+const DORMITORIO: AmbientSpec = { id: "dormitorio" };
+
 function Wardrobe({ props, kit, hq }: { props: ViewerProps; kit: MaterialKit; hq: boolean }) {
   const anim = useSceneAnim();
   const walls = wallsOf(props);
@@ -713,11 +718,15 @@ function Wardrobe({ props, kit, hq }: { props: ViewerProps; kit: MaterialKit; hq
       <Room
         min={(props.assembly.room ?? props.assembly.bounds).min}
         max={(props.assembly.room ?? props.assembly.bounds).max}
-        // fuera de la habitación, la única pared posible es la de atrás de lo colgado
-        walls={props.environment.mode === "room" ? walls : walls === "none" ? "none" : "back"}
+        // fuera de la habitación, la única pared posible es la de atrás de lo colgado; en la
+        // habitación, lo que va en el medio (una mesa, un sillón) también tiene su pared atrás
+        walls={props.environment.mode === "room" ? (walls === "none" ? "back" : walls) : walls === "none" ? "none" : "back"}
         wall={props.environment.wall}
         floor={props.environment.floor}
         tone={props.backdrop ?? STUDIO_BACKDROP}
+        assembly={props.assembly}
+        ambient={props.ambient ?? DORMITORIO}
+        furnished={props.environment.mode === "room"}
       />
       {/* sombra de apoyo: lo que hace que el mueble pise el piso en vez de flotar */}
       <Grounding assembly={props.assembly} hq={hq} strength={props.environment.mode === "studio" ? 1 : 0.7} />

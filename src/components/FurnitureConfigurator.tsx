@@ -17,6 +17,7 @@ import { FLOORS, WALL_COLORS, type FloorType } from "@/components/viewer/constan
 import { PhotoBadge, usePhotoMode } from "@/components/PhotoControls";
 import type { ViewName } from "@/components/viewer/Scene";
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
+import { ambientOf } from "@/lib/ambient";
 import { needsWall } from "@/lib/assembly";
 import { undressed } from "@/lib/decor";
 import { addDesign, clearDraft, getDesign, nextName, readDraft, updateDesign, useDesigns, writeDraft } from "@/lib/designStore";
@@ -131,6 +132,8 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
   const locked = useMemo(() => spec.locks?.(config.values) ?? {}, [spec, config.values]);
   const shown = useMemo(() => (deco ? build.assembly : undressed(build.assembly)), [deco, build.assembly]);
   const hangs = needsWall(shown);
+  // "Piso y paredes" arma el ambiente del mueble: dormitorio, living o comedor
+  const ambient = useMemo(() => ambientOf(family, config.values), [family, config.values]);
   const movable = build.doors + build.drawers > 0;
 
   // el 3D del placard pide una configuración de placard: se le pasa lo que mira (terminaciones y si hay puertas)
@@ -247,6 +250,7 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
             explode={explode}
             lights={lights && hasLed(config)}
             environment={environment}
+            ambient={ambient}
             view={view}
             fabric={fabricById(config.fabric).color}
             weave={fabricById(config.fabric).weave}

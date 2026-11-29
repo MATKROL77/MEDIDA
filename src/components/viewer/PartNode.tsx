@@ -765,7 +765,7 @@ const gltf = typeof window === "undefined" ? null : new GLTFLoader().setMeshoptD
 const models = new Map<string, Promise<THREE.Object3D>>();
 
 /** un objeto de ambientación (public/models): se baja una vez y cada uso es una copia que comparte geometría y texturas */
-function loadModel(id: string): Promise<THREE.Object3D> {
+export function loadModel(id: string): Promise<THREE.Object3D> {
   let p = models.get(id);
   if (!p) {
     p = gltf!.loadAsync(`/models/${id}.glb`).then((g) => {
