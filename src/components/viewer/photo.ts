@@ -150,26 +150,27 @@ export function photoSet(id: PhotoId): Promise<PhotoSet> {
  * un primer momento en colores lisos.
  */
 export function photosSettled(): Promise<void> {
-  const done = Promise.allSettled([...sets.values()]).then(() => undefined);
-  // lo que se pidió para después (la decoración) arranca cuando el mueble ya está a la vista
-  void done.then(() => setTimeout(releaseLater, LATER_DELAY_MS));
-  return done;
+  return Promise.allSettled([...sets.values()]).then(() => undefined);
 }
 
 /**
  * Las texturas de la decoración (la ropa del placard, la ropa de cama, los
  * almohadones de adorno, las alfombras) no hacen falta para ver el mueble:
- * se piden recién cuando el mueble ya apareció (cuando se cumple el primer
- * `photosSettled`, más un respiro), y mientras tanto esas piezas se ven con su
- * color liso. Así lo que baja hasta que aparece el mueble es solo lo del
- * mueble. Si nadie espera las fotos (otra pantalla), arrancan igual a los
- * pocos segundos del primer pedido.
+ * se piden recién cuando el mueble ya se dibujó (el visor llama a
+ * `releasePhotosLater`), y mientras tanto esas piezas se ven con su color
+ * liso. Así lo que baja hasta que aparece el mueble es solo lo del mueble. Si
+ * nadie avisa (otra pantalla), arrancan igual a los pocos segundos del primer
+ * pedido.
  */
-const LATER_DELAY_MS = 600;
-const LATER_FALLBACK_MS = 8000;
+const LATER_FALLBACK_MS = 20000;
 let releaseLater: () => void = () => {};
 let laterFallback = false;
 const later: Promise<void> = typeof window === "undefined" ? Promise.resolve() : new Promise((r) => (releaseLater = r));
+
+/** el mueble ya está a la vista: que bajen las texturas de la decoración */
+export function releasePhotosLater() {
+  releaseLater();
+}
 
 /** como `photoSet`, pero para lo que puede esperar a que el mueble ya se vea */
 export function photoSetLater(id: PhotoId): Promise<PhotoSet> {
