@@ -1,8 +1,9 @@
 "use client";
 
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { use, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
+import { QualityContext, type QualityLevel } from "@umbral/render-kit";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -63,12 +64,56 @@ function geometries() {
 }
 
 /**
- * La placa con el canto apenas redondeado (la caja redondeada de three.js con 2
- * segmentos), guardada como dirección de cada vértice: con eso cualquier medida
- * se arma escribiendo sobre la misma geometría, sin crear otra. Da exactamente
- * los mismos vértices que `new RoundedBoxGeometry(w, h, d, 2, r)`.
+ * El canto de las placas y los frentes: un redondeo chico hacia adentro (la
+ * medida exterior no cambia: la caja interior se achica lo mismo que mide el
+ * redondeo). Un canto vivo perfecto no existe; este es el que agarra la luz a
+ * lo largo del borde, como el canto de PVC de una melamina. Es el mismo que
+ * ya llevan las piezas con contorno (`cornersGeometry`, `planGeometry`): 1,5 mm.
  */
-const rounded = new Map<number, { sign: Float32Array; dir: Float32Array; count: number }>();
+const EDGE_MM = 1.5;
+/** el redondeo nunca pasa de esta fracción del lado más fino (un fondo de 3 mm) */
+const EDGE_FRACTION = 0.22;
+function edgeRadius(size: number[]): number {
+  return Math.min(EDGE_MM, Math.min(...size) * EDGE_FRACTION);
+}
+/**
+ * Pasos del redondeo según el nivel de calidad: en baja, un chaflán de un solo
+ * plano a 45° (324 vértices por placa); en media y alta, dos pasos (cuatro
+ * facetas, 900 vértices). Con 1 mm de radio, más pasos no se llegan a ver.
+ */
+function edgeSteps(level: QualityLevel): number {
+  return level === "baja" ? 1 : 2;
+}
+/**
+ * Los pasos se fijan con la primera pieza que se monta (el mueble se monta con
+ * el nivel ya decidido, ver `useTextureGate` en Scene.tsx) y quedan para toda
+ * la página. Si después el nivel cambia solo (el monitor de cuadros), las
+ * placas no se rehacen todas juntas justo cuando el equipo no da, y todas
+ * siguen teniendo la misma cantidad de vértices: la que deja un módulo que se
+ * va le sirve tal cual al que llega (ver `spareBoxes`).
+ */
+let fixedSteps = 0;
+function sessionEdgeSteps(level: QualityLevel): number {
+  if (!fixedSteps) fixedSteps = edgeSteps(level);
+  return fixedSteps;
+}
+
+/**
+ * La placa con el canto apenas redondeado (la caja redondeada de three.js),
+ * guardada como dirección de cada vértice: con eso cualquier medida se arma
+ * escribiendo sobre la misma geometría, sin crear otra. Da exactamente los
+ * mismos vértices que `new RoundedBoxGeometry(w, h, d, steps, r)`.
+ *
+ * Las normales no dependen de la medida: cada vértice es `signo·caja + dir·r`,
+ * así que un triángulo del canto es siempre el mismo pedazo de cilindro o de
+ * esfera, corrido. Se calculan una vez acá, en las dos variantes:
+ * - `facet`: la de cada triángulo (las placas). Las caras grandes quedan planas
+ *   del todo (sus vértices tienen la normal del eje) y solo el canto sombrea,
+ *   faceta por faceta, sin que el suavizado de bordes lea normales fuera del
+ *   triángulo (eso hace brillar el canto a puntitos).
+ * - `dir`: las suaves de la caja redondeada (un almohadón).
+ */
+const rounded = new Map<number, { sign: Float32Array; dir: Float32Array; facet: Float32Array; count: number }>();
 function roundedTemplate(steps: number) {
   let tpl = rounded.get(steps);
   if (!tpl) {
@@ -91,7 +136,25 @@ function roundedTemplate(steps: number) {
       dir[i * 3 + 2] = n.z;
     }
     flatBox.dispose();
-    tpl = { sign, dir, count };
+    // la normal de cada triángulo, sobre una caja de referencia (caja 1, radio 1: ningún triángulo se aplasta)
+    const facet = new Float32Array(count * 3);
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    const at = (v: THREE.Vector3, i: number) => v.set(sign[i * 3] + dir[i * 3], sign[i * 3 + 1] + dir[i * 3 + 1], sign[i * 3 + 2] + dir[i * 3 + 2]);
+    for (let i = 0; i < count; i += 3) {
+      at(a, i);
+      at(b, i + 1);
+      at(c, i + 2);
+      // como computeVertexNormals: (c - b) × (a - b)
+      c.sub(b);
+      a.sub(b);
+      c.cross(a);
+      if (c.lengthSq() < 1e-12) c.set(dir[i * 3] + dir[i * 3 + 3] + dir[i * 3 + 6], dir[i * 3 + 1] + dir[i * 3 + 4] + dir[i * 3 + 7], dir[i * 3 + 2] + dir[i * 3 + 5] + dir[i * 3 + 8]);
+      c.normalize();
+      for (let k = 0; k < 3; k++) facet.set([c.x, c.y, c.z], (i + k) * 3);
+    }
+    tpl = { sign, dir, facet, count };
     rounded.set(steps, tpl);
   }
   return tpl;
@@ -141,13 +204,14 @@ function roundedBox(g: THREE.BufferGeometry | null, size: number[], radius: numb
   const box = [size[0] / 2 - r, size[1] / 2 - r, size[2] / 2 - r];
   for (let i = 0; i < t.count * 3; i++) out[i] = box[i % 3] * t.sign[i] + t.dir[i] * r;
   pos.needsUpdate = true;
-  if (facets) {
-    // facetas planas: cada triángulo con su normal (ver el canto en PartNode)
-    g.computeVertexNormals();
-  } else {
+  // las normales no cambian con la medida: se escriben solo si esta geometría traía las otras
+  // (facetas planas en las placas, ver roundedTemplate; las suaves en un almohadón)
+  const normals = facets ? "facet" : "dir";
+  if (g.userData.normals !== normals) {
     const nor = g.getAttribute("normal") as THREE.BufferAttribute;
-    (nor.array as Float32Array).set(t.dir);
+    (nor.array as Float32Array).set(facets ? t.facet : t.dir);
     nor.needsUpdate = true;
+    g.userData.normals = normals;
   }
   meterUvs(g, size, key, origin);
   g.boundingBox = null;
@@ -1381,7 +1445,7 @@ function buildShape(part: Part, edged: boolean): THREE.BufferGeometry {
     return g;
   }
   const [sx, sy, sz] = part.size.map((v) => Math.max(v, 1) * MM);
-  const radius = part.geometry === "cushion" ? Math.min(part.radius ?? 60, Math.min(...part.size) / 2 - 0.5) : Math.min(2.2, Math.min(...part.size) * 0.22);
+  const radius = part.geometry === "cushion" ? Math.min(part.radius ?? 60, Math.min(...part.size) / 2 - 0.5) : edgeRadius(part.size);
   // lo que se deforma necesita una malla pareja; lo demás, la caja redondeada liviana
   const cell = part.tuft ? 0.018 : part.drape ? 0.025 : part.puff ? 0.03 : 0.04;
   const g: THREE.BufferGeometry =
@@ -1441,7 +1505,7 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
   useEffect(() => () => trapGeo?.dispose(), [trapGeo]);
 
   // un almohadón se modela a su tamaño real: así el redondeo es parejo en todos los cantos.
-  // Las placas también: un canto vivo perfecto no existe, y el redondeo de 2 mm
+  // Las placas también: un canto vivo perfecto no existe, y el redondeo de 1,5 mm (ver EDGE_MM)
   // es lo que agarra el brillo a lo largo del borde, como en un mueble de verdad
   const edged = part.geometry === "box" && part.kind !== "led" && part.kind !== "glow" && Math.min(...part.size) >= 2;
   // los frentes (puertas, cajones) comparten la veta con sus vecinos
@@ -1452,6 +1516,10 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
   const fast = roundish && !deformed;
   const slow = !fast && ((part.geometry === "garment" && !!part.garment) || (part.geometry === "arc" && !!part.arc) || (part.geometry === "sweep" && !!part.sweep) || (part.geometry === "bend" && !!part.bend) || !!part.plan || !!part.corners || roundish);
   const fastRef = useRef<THREE.BufferGeometry | null>(null);
+  // los pasos del canto, según el nivel con que se montó el mueble (ver sessionEdgeSteps). El
+  // nivel se lee una sola vez (`use` puede ir condicional): fijados los pasos, la pieza no se
+  // vuelve a dibujar en React cada vez que el nivel cambia
+  const steps = fixedSteps || sessionEdgeSteps(use(QualityContext).level);
   const fastKey = fast ? `${part.size.join(",")}|${part.geometry}|${part.radius ?? ""}|${front ? part.position.join(",") : ""}|${part.id}` : "";
   const fastGeo = useMemo(() => {
     if (!fast) {
@@ -1460,12 +1528,12 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
       return null;
     }
     const size = part.size.map((v) => Math.max(v, 1) * MM);
-    const radius = part.geometry === "cushion" ? Math.min(part.radius ?? 60, Math.min(...part.size) / 2 - 0.5) : Math.min(2.2, Math.min(...part.size) * 0.22);
+    const radius = part.geometry === "cushion" ? Math.min(part.radius ?? 60, Math.min(...part.size) / 2 - 0.5) : edgeRadius(part.size);
     // en una placa el redondeo mide menos de un píxel: con normales suaves, el
     // suavizado de bordes las lee fuera del triángulo y el canto brilla a
     // puntitos. Con facetas planas (cada triángulo con su normal) el brillo del
     // canto sale parejo, una línea fina como en la madera real
-    fastRef.current = roundedBox(fastRef.current, size, radius * MM, part.geometry === "cushion" ? 7 : 2, edged, part.id, front ? part.position.map((v, i) => (v + part.size[i] / 2) * MM) : undefined);
+    fastRef.current = roundedBox(fastRef.current, size, radius * MM, part.geometry === "cushion" ? 7 : steps, edged, part.id, front ? part.position.map((v, i) => (v + part.size[i] / 2) * MM) : undefined);
     return fastRef.current;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fastKey]);
