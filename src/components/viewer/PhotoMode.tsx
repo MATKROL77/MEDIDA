@@ -523,7 +523,8 @@ export function PhotoMode({ enabled, trigger = "self", appearAt = 0.85, bus, onS
       const cam = cameraPrint(camera);
       const buf = gl.getDrawingBufferSize(new THREE.Vector2());
       s.want = samples;
-      pt.minSamples = Math.max(4, Math.floor(samples * appearAt));
+      // nunca más que las pasadas pedidas: con pocas (para medir) la foto tiene que llegar a aparecer
+      pt.minSamples = Math.min(samples, Math.max(4, Math.floor(samples * appearAt)));
       s.startedAt = now;
       s.shownAt = 0;
       if (sig !== s.builtSig || !s.built) {
