@@ -22,6 +22,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
+import { setQuiet } from "./stillness";
+
 type Controls = THREE.EventDispatcher<{ change: object }> | null;
 
 export function Sleeper({
@@ -46,12 +48,15 @@ export function Sleeper({
   const setFrameloop = useThree((s) => s.setFrameloop);
   const get = useThree((s) => s.get);
   const invalidate = useThree((s) => s.invalidate);
-  const element = useThree((s) => s.gl.domElement);
+  const gl = useThree((s) => s.gl);
+  const element = gl.domElement;
   const controls = useThree((s) => s.controls) as Controls;
   const state = useRef({ last: performance.now(), asleep: false, sharpAt: 0, sharpFrames: 0, still, seen: 0, quiet: 0 });
   const wake = useRef(() => {});
   wake.current = () => {
     state.current.last = performance.now();
+    // lo que refina la imagen quieta corta acá (ver stillness.ts)
+    setQuiet(gl, false);
     if (state.current.sharpAt) {
       state.current.sharpAt = 0;
       onStill(false);
@@ -145,6 +150,7 @@ export function Sleeper({
     if (now - st.sharpAt < sharpMs || st.sharpFrames < 4) return;
     st.asleep = true;
     setFrameloop("demand");
+    setQuiet(gl, true);
     // lo que termina de subir a la placa de video después de dormirse pide unos cuadros más
     for (const ms of [500, 1600, 4000]) {
       setTimeout(() => {

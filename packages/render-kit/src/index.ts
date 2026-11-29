@@ -9,6 +9,7 @@
  * - `precompile` / `Warmup` / `CompileGate`: ningún shader se compila en el cuadro que lo dibuja.
  * - `idle`: precargas cuando la página está libre.
  * - `Sleeper`: render a pedido cuando no hay nada que mover.
+ * - `stillness`: la señal de "quieto" que da el `Sleeper`, para refinar la imagen.
  * - `fit`: encuadre automático según el tamaño del objeto y la pantalla.
  * - `counters`: medición que no depende de la placa (draw calls, lo creado).
  * - `softShadows`: sombras suaves (PCSS) instaladas una vez, sin recompilar la escena.
@@ -25,6 +26,7 @@ export * from "./Warmup";
 export * from "./CompileGate";
 export * from "./idle";
 export * from "./Sleeper";
+export * from "./stillness";
 export * from "./fit";
 export * from "./counters";
 export * from "./softShadows";

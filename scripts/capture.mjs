@@ -6,6 +6,11 @@
  * Son capturas del 3D de verdad, no ilustraciones. Hay que volver a correrlo
  * cuando cambian los materiales o el motor.
  *
+ * Todas salen refinadas, como se ve el visor quieto en calidad alta: el mismo
+ * trazado de rayos de "Realismo" (ver src/components/viewer/Refine.tsx). Las
+ * que no piden sus pasadas llevan `REFINED`; `refine: false` saca una del 3D
+ * rápido, sin trazado.
+ *
  *   npm run build && npx serve out -l 4100      (en otra terminal)
  *   node --experimental-strip-types scripts/capture.mjs [http://localhost:4100] [solo-este-nombre]
  *
@@ -48,6 +53,9 @@ const FONDO = `f6f1ea&encuadre=${HERO_FRAMING}`;
 const SOFA = `f=sillones&c=${Buffer.from(JSON.stringify(HERO_SOFA)).toString("base64url")}&ambiente=habitacion&deco=0`;
 /** muestras por píxel de las fotos calculadas: sin placa de video tarda, pero sale limpia */
 const PHOTO = (samples) => `&foto=1&muestras=${samples}&px=4000000`;
+
+/** las pasadas de las capturas que no piden otras: el refinado del visor quieto, con margen */
+const REFINED = PHOTO(160);
 
 /** las tarjetas de cada familia: foto calculada, al tamaño en que se muestran */
 const FAMILY = { size: [900, 675], width: 900, photo: true };
@@ -145,8 +153,11 @@ for (const shot of SHOTS) {
   if (only && !only.includes(shot.name)) continue;
   const size = shot.size ?? [1400, 1050];
   const started = Date.now();
-  const raw = await grab(`${base}/render/?${shot.query}`, size, shot.settle ?? 12_000, shot.photo);
-  const png = shot.photo ? await despeckle(raw) : raw;
+  // la imagen refinada: si la toma no pide sus pasadas, las del refinado
+  const photo = shot.photo || shot.refine !== false;
+  const query = photo && !/(^|&)foto=1/.test(shot.query) ? `${shot.query}${REFINED}` : shot.query;
+  const raw = await grab(`${base}/render/?${query}`, size, shot.settle ?? 12_000, photo);
+  const png = photo ? await despeckle(raw) : raw;
   await sharp(png).resize({ width: shot.width ?? 1400 }).webp({ quality: 82 }).toFile(path.join(out, `${shot.name}.webp`));
   console.log(`${shot.name}.webp  ${Math.round((Date.now() - started) / 1000)} s`);
 }
