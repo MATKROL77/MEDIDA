@@ -938,7 +938,13 @@ function kitMaterials(kit: MaterialKit): THREE.Material[] {
     else if (v instanceof Map) v.forEach(add);
     else if (v && typeof v === "object") Object.values(v).forEach(add);
   };
-  Object.values(kit).forEach(add);
+  // los materiales que se arman recién cuando una pieza los usa (el tapizado: `get fabric`) no
+  // se tocan: leerlos los armaría y bajaría su textura antes de que se vea el mueble. Si una
+  // pieza los usa, ya están en la escena y se compilan con ella
+  for (const [key, d] of Object.entries(Object.getOwnPropertyDescriptors(kit))) {
+    if (d.get) continue;
+    add((kit as Record<string, unknown>)[key]);
+  }
   return out;
 }
 
