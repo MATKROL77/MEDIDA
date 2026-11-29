@@ -78,3 +78,7 @@ export type FabricHook = { id: string; weave: string; maps: ("color" | "normal" 
 export function pickDecor<T extends DecorHook>(level: QualityLevel, items: T[]): T[] {
   return [...items].sort((a, b) => a.priority - b.priority).slice(0, decorBudget(level, items.length));
 }
+
+// ——— ambientes armados (fase 3) ———
+export { planAmbient, ambientForDensity, blocks, overlaps, CLEARANCE, ITEM_SIZE, type AmbientId, type AmbientInput, type AmbientItem, type AmbientItemKind, type Box } from "./ambient.ts";
+export { bake, bakeSteps, resolution, toBytes, type AABB, type BakeOptions, type BakeSurface } from "./bake.ts";

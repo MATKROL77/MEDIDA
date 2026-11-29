@@ -16,3 +16,5 @@ Los baja `scripts/models/fetch.mjs` y los prepara `scripts/models/build.mjs` (ve
 | cuenco | [Wooden Bowl 01](https://polyhaven.com/a/wooden_bowl_01) | Oliver Harries |
 | portarretrato | [Standing Picture Frame 01](https://polyhaven.com/a/standing_picture_frame_01) | James Ray Cock |
 | lampara-colgante | [Modern Ceiling Lamp 01](https://polyhaven.com/a/modern_ceiling_lamp_01) | James Ray Cock |
+| planta-alta | [Potted Plant 01](https://polyhaven.com/a/potted_plant_01) | Rico Cilliers |
+| planta-alta-lod | [Potted Plant 01](https://polyhaven.com/a/potted_plant_01) | Rico Cilliers |

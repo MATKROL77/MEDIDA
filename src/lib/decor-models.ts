@@ -57,6 +57,16 @@ export const DECOR_MODELS = {
     432,
     952,
     432
+  ],
+  "planta-alta": [
+    587,
+    1350,
+    634
+  ],
+  "planta-alta-lod": [
+    587,
+    1350,
+    634
   ]
 } as const;
 

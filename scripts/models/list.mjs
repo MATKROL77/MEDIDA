@@ -18,4 +18,7 @@ export const MODELS = [
   { id: "cuenco", slug: "wooden_bowl_01" },
   { id: "portarretrato", slug: "standing_picture_frame_01" },
   { id: "lampara-colgante", slug: "modern_ceiling_lamp_01" },
+  // la planta grande de piso de los ambientes armados (su versión liviana, planta-alta-lod.glb,
+  // se armó aparte con simplificación al 8 % y texturas de 256 px; ver docs/assets-credits.md)
+  { id: "planta-alta", slug: "potted_plant_01" },
 ];
