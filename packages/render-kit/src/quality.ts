@@ -22,7 +22,11 @@ export type QualitySettings = {
   maxDpr: number;
   /** lado del mapa de sombras de la luz principal, en píxeles */
   shadowMapSize: number;
-  /** oclusión ambiental: completa, la versión rápida, o ninguna */
+  /**
+   * oclusión ambiental: completa (a toda resolución), la versión rápida (a media
+   * resolución, 16 muestras) o ninguna. En los tres niveles: curva de tonos neutra,
+   * sin granulado, sin reflejos en pantalla (SSR) ni desenfoque de foco (ver Scene.tsx `Effects`)
+   */
   ao: "full" | "fast" | "off";
   /** muestras de suavizado por hardware (MSAA); 0 usa SMAA, que es un pase barato */
   msaa: number;

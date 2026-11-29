@@ -26,6 +26,7 @@ import { MM, PartNode, Presence } from "./PartNode";
 import type { FloorType } from "./constants";
 import { Grounding } from "./Grounding";
 import { washMaterial } from "./ledWash";
+import { ExposureEffect } from "./grade";
 import { createPhotoBus, photoCapable, type PhotoBus, type PhotoStatus } from "./PhotoMode";
 import { Refine } from "./Refine";
 import { bindPhotoRenderer, photoSet, photosSettled, type PhotoId } from "./photo";
@@ -115,6 +116,20 @@ export const STUDIO_BACKDROP = "#e9e4dc";
  * sobre fondo liso: el mueble no cambia de cara al cambiar de ambiente.
  */
 const LIGHT = { environment: 0.72, sky: 1.15, key: 2.2 } as const;
+/**
+ * La curva de tonos y la exposición del 3D rápido. Neutra (la de Khronos para
+ * mostrar productos): los colores salen como son y solo se aprietan los
+ * brillos; una melamina blanca se lee blanca, sin quemarse.
+ *
+ * Se probó AgX (three la trae): con la misma luz, una melamina blanca a plena
+ * luz sale gris (201 de 255 contra 239 con la neutra) y, si se sube la
+ * exposición hasta que el blanco vuelva (×1,5), las maderas se lavan: un roble
+ * pasa de (181, 142, 100) a (193, 171, 148) y un nogal, de (117, 80, 50) a
+ * (156, 127, 107), lechoso. AgX está hecha para luces que se pasan mucho
+ * (atardeceres, neones), no para mostrar el color de un material. Capturas en
+ * la carpeta de la fase 2 (luz).
+ */
+const TONE = { mode: ToneMappingMode.NEUTRAL, exposure: 1 } as const;
 /**
  * Cómo se gira la foto del estudio alrededor del mueble (del lado de la luz
  * principal; del otro, en espejo). Tal como viene, el fondo blanco grande del
@@ -610,18 +625,19 @@ function useShown(bus: PhotoBus) {
 
 /**
  * El post-procesado de cada nivel de calidad (`QUALITY` de @umbral/render-kit):
- * - alta: oclusión completa, suavizado por hardware (MSAA ×2);
+ * - alta: oclusión completa a toda resolución, suavizado por hardware (MSAA ×2);
  * - media: la oclusión rápida y SMAA (un pase barato en lugar del MSAA);
  * - baja: sin oclusión (es lo más caro) salvo en los ambientes armados, donde
  *   sin ella un tapizado parece plástico, y SMAA.
- * El resplandor de los LED queda en los tres.
+ * El resplandor de los LED queda en los tres. En ninguno: granulado (el ruido
+ * de película ensucia las melaminas lisas), reflejos en pantalla (SSR: en un
+ * mueble mate casi no se ven, cuestan un pase entero y titilan al girar) ni
+ * desenfoque de foco (deja borrosa justo la parte del mueble que se mira).
  */
 function Effects({ settings, rich, bus }: { settings: QualitySettings; rich: boolean; bus: PhotoBus }) {
   // mientras la foto tapa todo, el compositor no dibuja: la placa de video queda para el trazado
   const enabled = !useShown(bus);
-  // curva de tonos neutra (la de Khronos para mostrar productos): los colores salen como son
-  // y solo se aprietan los brillos; una melamina blanca se lee blanca, sin quemarse
-  const tone = ToneMappingMode.NEUTRAL;
+  const exposure = useMemo(() => new ExposureEffect(TONE.exposure), []);
   // el resplandor es solo de los LED y de algún brillo del metal: ni el fondo liso ni un blanco a plena luz llegan
   const threshold = 1.45;
   // la oclusión marca los rincones y el apoyo, sin tapar los huecos: corta y suave, en un marrón oscuro
@@ -631,10 +647,12 @@ function Effects({ settings, rich, bus }: { settings: QualitySettings; rich: boo
   if (settings.ao === "full")
     return (
       <EffectComposer key={`full-${settings.msaa}`} enabled={enabled} multisampling={settings.msaa} enableNormalPass={false}>
-        <N8AO {...ao} intensity={rich ? 2.2 : 1.8} quality="medium" />
+        {/* a toda resolución: la línea del rincón y del apoyo sale nítida, sin el borde del sobremuestreo */}
+        <N8AO {...ao} halfRes={false} intensity={rich ? 2.2 : 1.8} quality="medium" />
         {bloom}
         <Vignette offset={0.3} darkness={0.2} />
-        <ToneMapping mode={tone} />
+        <primitive object={exposure} />
+        <ToneMapping mode={TONE.mode} />
         {settings.msaa ? <></> : <SMAA />}
       </EffectComposer>
     );
@@ -648,7 +666,8 @@ function Effects({ settings, rich, bus }: { settings: QualitySettings; rich: boo
       {fast ? <N8AO {...ao} intensity={rich ? 2 : 1.6} quality={aoQuality} /> : <></>}
       {bloom}
       <Vignette offset={0.3} darkness={0.2} />
-      <ToneMapping mode={tone} />
+      <primitive object={exposure} />
+      <ToneMapping mode={TONE.mode} />
       {settings.msaa ? <></> : <SMAA />}
     </EffectComposer>
   );
@@ -861,7 +880,7 @@ function ViewZoom({ zoom, visible, fitInfo }: { zoom?: { current: number }; visi
 }
 
 /** foto HDR de un estudio fotográfico real (Poly Haven, CC0): reflejos y luz de relleno creíbles */
-export const STUDIO_HDRI = "/env/studio_small_09-1k.hdr";
+export const STUDIO_HDRI = "/env/studio_small_09-512.hdr";
 
 /** se monta recién cuando la foto del estudio terminó de bajar (adentro del mismo Suspense) */
 function Mounted({ onMount }: { onMount: () => void }) {
