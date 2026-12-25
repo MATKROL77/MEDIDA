@@ -68,9 +68,7 @@ export function useVideoTour<C>(o: {
   const record = useCallback(async () => {
     const { plan: makePlan, look, shape, container } = opts.current;
     cancel.current = false;
-    // ?video=chico: a media resolución, para probarlo en equipos sin placa de video
-    const small = new URLSearchParams(window.location.search).get("video") === "chico";
-    const [vw, vh] = SIZES[format].map((n) => (small ? n / 2 : n)) as [number, number];
+    const [vw, vh] = SIZES[format];
     const { videoSupport, createMp4Writer } = await import("@/lib/video/mp4");
     const support = await videoSupport({ width: vw, height: vh, fps: FPS });
     if (!support.ok) {

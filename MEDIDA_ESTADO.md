@@ -419,11 +419,14 @@ acá.
     H.264 High, 30 cuadros por segundo, 30 s, 20,6 MB; cuadros revisados
     (partida, ancho, altillo, interior abierto, corredizas espejo, frentes,
     tiradores, tarjeta final);
+  - un mueble de TV horizontal 1920 × 1080 grabado igual: 26 s, cuadros
+    revisados (partida, más largo, flotante, puerta en el módulo 2, tirador,
+    frentes en roble, tarjeta final);
   - 188 pruebas (el guion del placard con 160 combinaciones al azar y el de
     los muebles con 40 por familia), tipos, lint y build;
   - el menú a 390 y a 1440 px, sin scroll horizontal.
 - **No verificado:**
-  - cuánto tarda con una placa real (acá, por software, 13 minutos para 30 s);
+  - cuánto tarda con una placa real (acá, por software, entre 13 y 19 minutos para unos 30 s);
   - Safari e iPhone; Compartir en un teléfono real.
 
 ## Hecho pero sin poder verificarlo en producción

@@ -240,8 +240,6 @@ sin precio.
   y `tour-furniture.ts` (las otras seis familias), con pruebas. La grabación:
   `src/components/VideoTour.tsx` y `viewer/Director.tsx`. El MP4 y los carteles:
   `src/lib/video/`.
-- `?video=chico` en la dirección graba a media resolución: sirve para probarlo
-  en equipos sin placa de video, donde a resolución completa tarda mucho.
 
 ## Realismo del 3D
 
