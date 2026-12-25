@@ -1536,7 +1536,7 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
       : JSON.stringify([part.id, part.geometry, edged, part.size, part.radius, part.arc, part.sweep, part.bend, part.corners, part.plan, part.tuft, part.wrinkle, part.puff, part.pinch, part.welt, part.drape, front || part.arc || part.sweep ? part.position : null])
     : null;
   // al cargar la escena se arma todo junto; después, de a poco
-  const booting = typeof performance !== "undefined" && performance.now() < Math.max(anim.settledUntil, anim.bornAt + 1500);
+  const booting = typeof performance !== "undefined" && anim.now() < Math.max(anim.settledUntil, anim.bornAt + 1500);
   const held = useSlowShape(slowKey, part.size, () => buildShape(part, edged), booting);
   const cushion = fastGeo ?? held?.geometry ?? null;
   // la medida a la que está armada la forma: mientras se arma la nueva, la vieja se estira
@@ -1571,7 +1571,7 @@ export function PartNode({ part, exiting, kit, delay, from = null, moduleAt, onS
     // el reloj propio de la página, en segundos: el de three vuelve a cero cada vez que el visor
     // se duerme y se despierta, y con él todas las piezas creían que todavía no les tocaba
     // aparecer (se achicaban hasta desaparecer y volvían a armarse)
-    const now = performance.now() / 1000;
+    const now = anim.now() / 1000;
     void state;
     if (born.current === null) born.current = now;
     const s = sv.current!;
@@ -1815,7 +1815,7 @@ export function Presence({ parts, children }: { parts: Part[]; children: (p: Par
   const anim = useSceneAnim();
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   const registry = useRef(new Map<string, { part: Part; exitAt: number | null }>());
-  const now = typeof performance === "undefined" ? 0 : performance.now();
+  const now = typeof performance === "undefined" ? 0 : anim.now();
   const live = new Set(parts.map((p) => p.id));
   for (const p of parts) registry.current.set(p.id, { part: p, exitAt: null });
   for (const [id, entry] of registry.current) {

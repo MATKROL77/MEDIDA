@@ -4,6 +4,9 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useVideoTour } from "@/components/VideoTour";
+import { planFurnitureTour } from "@/lib/tour-furniture";
+
 import { IconBulb, IconCamera, IconDoor, IconExplode, IconFront, IconThree } from "@/components/icons";
 import { OtherConfigurators } from "@/components/OtherConfigurators";
 import { SendSheet } from "@/components/SendSheet";
@@ -142,6 +145,28 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
     [build.doors, config.body, config.front],
   );
 
+  // el video de la configuración: del modelo de arranque al armado, paso por paso
+  const video = useVideoTour<FurnitureConfig>({
+    plan: () => planFurnitureTour(defaultFurniture(family), config),
+    look: (c, f) => {
+      const b = buildFurniture(c);
+      return {
+        config: { ...DEFAULT_CONFIG, doors: b.doors ? "hinged" : "none", bodyMaterial: c.body, doorMaterial: c.front, led: { ...DEFAULT_CONFIG.led, sensor: false } },
+        assembly: deco ? b.assembly : undressed(b.assembly),
+        open: f.open && b.doors + b.drawers > 0,
+        lights: f.lights && hasLed(c),
+        leafOffsets: {},
+        xray: false,
+        fabric: fabricById(c.fabric).color,
+        weave: fabricById(c.fabric).weave,
+      };
+    },
+    shape: (c) => buildFurniture(c).assembly,
+    name: spec.label.toLowerCase(),
+    container: sectionRef,
+  });
+  const tour = video.override;
+
   const capturePreview = async (wait = 1500) => {
     const shot = captureRef.current ? await Promise.race([captureRef.current(), new Promise<null>((r) => setTimeout(() => r(null), wait))]) : null;
     return shot ? shrinkImage(shot) : null;
@@ -240,30 +265,33 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
         </ReadyPlaceholder>
         <div ref={canvasRef} className={`absolute inset-0 transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"}`}>
           <Viewer3D
-            config={look}
-            assembly={shown}
-            selection={spec.modules && picked !== null ? { run: 0, module: picked } : null}
+            config={tour?.config ?? look}
+            assembly={tour?.assembly ?? shown}
+            selection={spec.modules && picked !== null && !tour ? { run: 0, module: picked } : null}
             onSelect={spec.modules ? (_run: number, m: number) => setPicked((p) => (p === m ? null : m)) : () => {}}
-            open={open}
+            open={tour?.open ?? open}
             leafOffsets={{}}
             xray={false}
-            explode={explode}
-            lights={lights && hasLed(config)}
+            explode={tour ? false : explode}
+            lights={tour?.lights ?? (lights && hasLed(config))}
+            recorder={video.recorder}
+            recording={video.recording}
             environment={environment}
             ambient={ambient}
             view={view}
-            fabric={fabricById(config.fabric).color}
-            weave={fabricById(config.fabric).weave}
+            fabric={tour?.fabric ?? fabricById(config.fabric).color}
+            weave={tour?.weave ?? fabricById(config.fabric).weave}
             confine
             onReady={() => setReady(true)}
             captureRef={captureRef}
-            zoom={shrink.zoom}
-            visible={shrink.visible}
+            zoom={tour ? undefined : shrink.zoom}
+            visible={tour ? undefined : shrink.visible}
             framing={portrait ? 0.8 : undefined}
-            photo={photo.on}
+            photo={photo.on && !tour}
             onPhoto={photo.onStatus}
           />
         </div>
+        {video.panel}
         <PhotoBadge status={photo.status} />
         <SwipeHint show={portrait && shrink.atTop} />
         {/* cada módulo se edita solo: se avisa sobre el 3D, que es donde se toca (y solo ahí) */}
@@ -301,6 +329,7 @@ export default function FurnitureConfigurator({ family }: { family: string }) {
           {movable && <Tool icon={<IconDoor />} label={open ? "Cerrar" : "Abrir"} pressed={open} onClick={() => setOpen((o) => !o)} title={open ? "Cerrar puertas y cajones" : "Abrir puertas y cajones"} />}
           {hasLed(config) && <Tool icon={<IconBulb />} label="Luces" pressed={lights} onClick={() => setLights((l) => !l)} title="Encender las luces" />}
           <Tool icon={<IconCamera />} label="Realismo" pressed={photo.on} onClick={photo.toggle} title={photo.on ? "Volver al 3D rápido" : "Realismo: la luz calculada con trazado de rayos"} />
+          {video.tool}
           <Tool icon={<IconExplode />} label="Ver despiece" pressed={explode} onClick={() => setExplode((x) => !x)} title="Separar las piezas" className="max-lg:hidden" />
           <ExpandToggle big={portrait && shrink.expanded} onToggle={() => (shrink.expanded ? shrink.collapse() : shrink.expand())} />
         </ViewerToolbar>

@@ -19,6 +19,7 @@ Umbral_exp es el software (antes se llamaba MEDIDA). No fabrica ni vende muebles
 | Configurador de placares y vestidores | Demo funcionando: es el más completo, con despiece dibujado, plano de corte y PDF. Suma bandejas extraíbles, frente y color por hoja corrediza y plano del interior para el taller |
 | Mesas y escritorios, ratonas y mesas de luz, muebles de TV, bibliotecas, sillones modulares | Demo funcionando: medidas, opciones, terminaciones, precio de muestra, guardar y consultar. Sin PDF ni plano de corte |
 | Los configuradores se abren como ventana sobre la página | Funcionando; el enlace directo sigue abriendo a pantalla completa |
+| Video de la configuración (botón "Video" en el visor de los 7 configuradores) | Funcionando en navegadores con WebCodecs (probado en Chromium); Safari y teléfonos reales, sin probar. Ver "Video de la configuración" |
 | Favoritos, carrito de consulta y guardado automático | Funcionando, en el dispositivo |
 | Contacto comercial por WhatsApp y email | Funcionando; el número se cambia desde `/admin/` |
 | Aviso de cookies y páginas legales | Funcionando |
@@ -216,6 +217,31 @@ toque. El lienzo del 3D no cambia de tamaño (rehacerlo en cada cuadro traba
 el teléfono): se recorta al centro y la cámara se aleja en la misma medida
 (`zoom` del visor, `src/lib/framing.ts`), así el mueble se ve entero todo el
 tiempo. Está en `useScrollShrink` (`src/components/controls.tsx`).
+
+## Video de la configuración
+
+El botón **Video** del visor arma un MP4 para mandarle al cliente o subir a una
+red. Arranca en el modelo de partida del configurador y suma, de a una, las
+cosas elegidas en el orden en que se arman: primero las medidas, después lo de
+adentro (con las puertas abiertas) y recién después lo que lo tapa (puertas,
+frentes, tiradores) y las terminaciones. La cámara va a cada lugar que cambia
+y cada paso lleva un cartel. Cierra con una tarjeta de medidas y elecciones,
+sin precio.
+
+- Vertical 1080 × 1920 (celular, estados, reels) u horizontal 1920 × 1080.
+- Se dibuja cuadro por cuadro en el mismo 3D (`frameloop="never"`), así que sale
+  parejo a 30 cuadros por segundo aunque el equipo sea lento; lo lento tarda más
+  en grabarse. Codifica en el navegador con WebCodecs (H.264) y `mediabunny`
+  arma el MP4. Nada sale del dispositivo.
+- Al terminar se baja solo; en el teléfono aparece además **Compartir**.
+- Si el navegador no tiene WebCodecs con H.264 (Firefox viejo, por ejemplo), lo
+  dice y no graba.
+- El guion: `src/lib/tour.ts` (cámara y tiempos), `tour-wardrobe.ts` (placard)
+  y `tour-furniture.ts` (las otras seis familias), con pruebas. La grabación:
+  `src/components/VideoTour.tsx` y `viewer/Director.tsx`. El MP4 y los carteles:
+  `src/lib/video/`.
+- `?video=chico` en la dirección graba a media resolución: sirve para probarlo
+  en equipos sin placa de video, donde a resolución completa tarda mucho.
 
 ## Realismo del 3D
 

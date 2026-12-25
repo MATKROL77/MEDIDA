@@ -19,6 +19,7 @@ import {
 import { LayoutIcon } from "@/components/LayoutIcon";
 import { OtherConfigurators } from "@/components/OtherConfigurators";
 import { SendSheet } from "@/components/SendSheet";
+import { useVideoTour } from "@/components/VideoTour";
 import { Watermark } from "@/components/Watermark";
 import { SaveSheet, type SaveChoice } from "@/components/designs/SaveSheet";
 import { ContactLink } from "@/components/site/ContactLink";
@@ -68,6 +69,7 @@ import { currentQuery, rememberQuery } from "@/lib/query";
 import { site } from "@/lib/site";
 import { decimal, money, quote } from "@/lib/quote";
 import { decodeConfig, designSummary, encodeConfig, orderMessage } from "@/lib/share";
+import { planWardrobeTour } from "@/lib/tour-wardrobe";
 import type { Workshop } from "@/lib/workshop";
 
 /** la familia de producto de este configurador, para guardar y recuperar sus diseños */
@@ -359,6 +361,20 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
   // mientras se edita el interior las puertas se aclaran solas para ver qué cambia
   const editingInside = tab === "interior" || tab === "luz";
 
+  // el video de la configuración: del placard de arranque al armado, paso por paso
+  const video = useVideoTour<WardrobeConfig>({
+    plan: () => planWardrobeTour(initial ?? DEFAULT_CONFIG, config),
+    look: (c, f) => {
+      const assembly = quote(c).assembly;
+      const leafs = leavesOf(assembly);
+      return { config: c, assembly: deco ? dressed(assembly) : assembly, open: f.open, lights: f.lights, xray: false, leafOffsets: f.open && leafs.length ? openOffsets(leafs, drawerGroupsOf(assembly)) : {} };
+    },
+    shape: (c) => quote(c).assembly,
+    name: "placard",
+    container: sectionRef,
+  });
+  const tour = video.override;
+
   return (
     <div className="lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_440px]">
       {/* visor: arriba en el teléfono, a la izquierda en pantalla grande. En el
@@ -377,27 +393,30 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
         </ReadyPlaceholder>
         <div ref={canvasRef} className={`absolute inset-0 transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"}`}>
           <Viewer3D
-            config={config}
-            assembly={deco ? clothed : result.assembly}
-            selection={editingInside ? sel : null}
+            config={tour?.config ?? config}
+            assembly={tour?.assembly ?? (deco ? clothed : result.assembly)}
+            selection={editingInside && !tour ? sel : null}
             onSelect={selectModule}
-            open={open}
-            leafOffsets={leafOffsets}
+            open={tour?.open ?? open}
+            leafOffsets={tour?.leafOffsets ?? leafOffsets}
             onLeaf={slideLeaf}
-            xray={xray || (editingInside && !open && config.doors !== "none")}
-            explode={explode}
-            lights={lights}
+            xray={tour ? tour.xray : xray || (editingInside && !open && config.doors !== "none")}
+            explode={tour ? false : explode}
+            lights={tour?.lights ?? lights}
+            recorder={video.recorder}
+            recording={video.recording}
             environment={environment}
             view={view}
             onReady={() => setReady(true)}
             captureRef={captureRef}
-            zoom={shrink.zoom}
-            visible={shrink.visible}
+            zoom={tour ? undefined : shrink.zoom}
+            visible={tour ? undefined : shrink.visible}
             framing={portrait ? 0.82 : undefined}
-            photo={photo.on}
+            photo={photo.on && !tour}
             onPhoto={photo.onStatus}
           />
         </div>
+        {video.panel}
         <PhotoBadge status={photo.status} />
         <SwipeHint show={portrait && shrink.atTop} />
         {/* abajo a la izquierda, encima de la barra y a la altura del aviso de la foto realista */}
@@ -435,6 +454,7 @@ export default function Configurator({ workshop = null, initial, onInquiry }: {
           {config.doors !== "none" && <Tool icon={<IconXray />} label="Ver adentro" pressed={xray} onClick={() => setXray((x) => !x)} title="Ver adentro sin abrir" />}
           {lit && <Tool icon={<IconBulb />} label="Luces" pressed={lights} onClick={() => setLights((l) => !l)} title="Encender las luces" />}
           <Tool icon={<IconCamera />} label="Realismo" pressed={photo.on} onClick={photo.toggle} title={photo.on ? "Volver al 3D rápido" : "Realismo: la luz calculada con trazado de rayos"} />
+          {video.tool}
           <Tool icon={<IconExplode />} label="Ver despiece" pressed={explode} onClick={() => setExplode((x) => !x)} title="Separar las piezas" className="max-lg:hidden" />
           <ExpandToggle big={portrait && shrink.expanded} onToggle={() => (shrink.expanded ? shrink.collapse() : shrink.expand())} />
         </ViewerToolbar>

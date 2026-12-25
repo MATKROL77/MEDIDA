@@ -12,6 +12,8 @@ import { compileMaterials, CompileGate, detectQuality, fitToBounds, installSoftS
 import { preloadPlan } from "@umbral/render-kit-interiors";
 
 import { aspectReach } from "@/lib/framing";
+
+import { Director, type RecorderHandle } from "./Director";
 import { catalog } from "@/lib/catalog";
 import { needsWall, type Assembly, type RunAssembly } from "@/lib/assembly";
 import { DebugPerf } from "./DebugPerf";
@@ -96,6 +98,14 @@ export type ViewerProps = {
   /** muestras por píxel y tope de píxeles del modo foto (la herramienta de capturas pide más) */
   photoSamples?: number;
   photoPixels?: number;
+  /** el director del video: se llena con lo que hace falta para grabarlo cuadro a cuadro (ver Director.tsx) */
+  recorder?: React.MutableRefObject<RecorderHandle | null>;
+  /**
+   * Mientras se graba el video: la medida del lienzo (px de pantalla), su
+   * densidad (los px del video son medida × densidad) y la escala con que se
+   * ve achicado dentro del visor.
+   */
+  recording?: { width: number; height: number; dpr: number; scale: number } | null;
 };
 
 /**
@@ -447,7 +457,7 @@ function Centered({ assembly, children }: { assembly: Assembly; children: React.
 /** el último encuadre calculado: a qué distancia quedó la cámara y cuánto mide de alto el mueble (m) */
 type FitInfo = { dist: number; height: number; near: number };
 
-function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo, onFit }: { assembly: Assembly; view: ViewerProps["view"]; intro: boolean; sway: boolean; framing: number; minRadius: number; fitInfo: { current: FitInfo }; onFit: (distance: number) => void }) {
+function CameraRig({ assembly, view, intro, sway, frozen, framing, minRadius, fitInfo, onFit }: { assembly: Assembly; view: ViewerProps["view"]; intro: boolean; sway: boolean; frozen: boolean; framing: number; minRadius: number; fitInfo: { current: FitInfo }; onFit: (distance: number) => void }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
   const size = useThree((s) => s.size);
@@ -529,7 +539,8 @@ function CameraRig({ assembly, view, intro, sway, framing, minRadius, fitInfo, o
   }, [controls]);
 
   useFrame((state, dt) => {
-    if (!controls) return;
+    // grabando un video, la cámara la pone el director
+    if (!controls || frozen) return;
     const f = flight.current;
     const w = swing.current;
     if (f) {
@@ -765,7 +776,7 @@ function Wardrobe({ props, kit, hq, revealed }: { props: ViewerProps; kit: Mater
                 else if (!entrance) {
                   // al cargar, el mueble se arma pieza por pieza, en orden de taller; después,
                   // lo que se agrega (un módulo, un estante, un cajón) llega enseguida
-                  const age = typeof performance === "undefined" ? 0 : (performance.now() - anim.bornAt) / 1000;
+                  const age = typeof performance === "undefined" ? 0 : (anim.now() - anim.bornAt) / 1000;
                   const e = entranceOf(p, boxes.get(run.index)!, walls);
                   const first = props.intro !== false && age < 1.2;
                   // solo el armado de entrada llega volando desde afuera. Una pieza que aparece por un
@@ -1136,7 +1147,8 @@ function SceneContents(props: ContentsProps) {
       <ShadowGate />
       {/* el trazado de rayos, las capturas y la calidad fija necesitan cuadros sin parar */}
       <Sleeper keepAwake={props.photoOn || props.awake || !!props.countFrames || !!props.sway} still={props.still} onStill={props.onStill} activeAt={() => anim.activeAt} />
-      {gate.open && <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} fitInfo={fitInfo} onFit={onFit} />}
+      {gate.open && <CameraRig assembly={props.assembly} view={props.view} intro={props.intro !== false} sway={!!props.sway && !props.photoOn && !props.recording} frozen={!!props.recording} framing={props.framing ?? 1} minRadius={props.confine ? 1.05 : 0} fitInfo={fitInfo} onFit={onFit} />}
+      {props.recorder && <Director handle={props.recorder} assembly={props.assembly} />}
       {/* en los niveles que lo piden, la resolución baja un poco mientras la persona gira (ver `targetDpr`) */}
       <RegressWhileDragging enabled={settings.regress} />
       <OrbitControls
@@ -1157,7 +1169,8 @@ function SceneContents(props: ContentsProps) {
         maxAzimuthAngle={props.confine && wallsOf(props) !== "none" ? 1.05 : Infinity}
       />
       <Effects settings={settings} rich={!!props.confine} bus={props.bus} />
-      <Refine level={props.qualityState.level} photoOn={props.photoOn} bus={props.bus} onPhoto={props.onPhoto} mobile={props.mobile} photoPixels={props.photoPixels} photoSamples={props.photoSamples} />
+      {/* grabando, la imagen no se refina sola: cada cuadro es un cuadro del 3D de siempre */}
+      <Refine level={props.recording ? "baja" : props.qualityState.level} photoOn={props.photoOn} bus={props.bus} onPhoto={props.onPhoto} mobile={props.mobile} photoPixels={props.photoPixels} photoSamples={props.photoSamples} />
       <Capturer captureRef={props.captureRef} countFrames={props.countFrames} bus={props.bus} />
       <DebugPerf assembly={props.assembly} />
     </>
@@ -1198,7 +1211,8 @@ export default function Scene(props: ViewerProps) {
   stillRef.current = still;
   // mientras se gira la cámara (performance.regress de react-three-fiber)
   const [factor, setFactor] = useState(1);
-  const dpr = targetDpr({ settings: quality.settings, maxDpr, factor, still: still && !forcedLow && !forcedHigh, fixed: forcedLow ? 1 : fixedDpr });
+  const rec = props.recording ?? null;
+  const dpr = rec ? rec.dpr : targetDpr({ settings: quality.settings, maxDpr, factor, still: still && !forcedLow && !forcedHigh, fixed: forcedLow ? 1 : fixedDpr });
   // el 3D ya se ve: recién ahí mide el monitor de rendimiento (la carga y el precompilado no cuentan)
   const [revealed, setRevealed] = useState(false);
   const onRevealed = useCallback(() => setRevealed(true), []);
@@ -1217,6 +1231,7 @@ export default function Scene(props: ViewerProps) {
       // sin entrada: lo que se monta en el primer momento aparece ya armado
       settledUntil: intro || typeof performance === "undefined" ? 0 : performance.now() + 500,
       activeAt: 0,
+      now: () => performance.now(),
     }),
     // el estado de la escena se crea una sola vez
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1252,7 +1267,9 @@ export default function Scene(props: ViewerProps) {
           shadows="soft"
           flat
           dpr={dpr}
-          frameloop={props.paused ? "never" : "always"}
+          frameloop={props.paused || rec ? "never" : "always"}
+          // grabando, el lienzo toma la medida del video y se ve achicado en el centro del visor
+          style={rec ? { position: "absolute", left: "50%", top: "50%", width: rec.width, height: rec.height, transform: `translate(-50%, -50%) scale(${rec.scale})`, transformOrigin: "50% 50%" } : undefined}
           gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
           camera={{ position: [4, 3, 7], fov: 34, near: 0.05, far: 80 }}
           performance={{ min: 0.6 }}
@@ -1268,7 +1285,7 @@ export default function Scene(props: ViewerProps) {
           }}
         >
           {/* la calidad sube o baja sola según los cuadros por segundo, ya con el mueble a la vista */}
-          {revealed && !override && <PerformanceMonitor onIncline={() => adapt(1)} onDecline={() => adapt(-1)} flipflops={3} onFallback={() => adapt(-1)} />}
+          {revealed && !override && !rec && <PerformanceMonitor onIncline={() => adapt(1)} onDecline={() => adapt(-1)} flipflops={3} onFallback={() => adapt(-1)} />}
           <RegressProbe onChange={setFactor} />
           <SceneAnimContext.Provider value={anim}>
             <QualityContext.Provider value={quality}>

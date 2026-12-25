@@ -406,6 +406,26 @@ refinado y modelos), unidos acá.
   - los niveles alta y media en los ambientes y el refinado por trazado, sin
     captura.
 
+### Video de la configuración (25/12/2026)
+
+Botón "Video" en los 7 configuradores: un MP4 que arranca en el modelo de
+partida y muestra cada elección en orden de armado, con la cámara en cada
+lugar. Pedido por Matías para mandar al cliente y para redes. Tres agentes en
+paralelo (MP4, guion de los muebles, guion del placard) y la grabación, unidos
+acá.
+
+- **Verificado en este entorno, sin placa de video:**
+  - un placard vertical 1080 × 1920 grabado de punta a punta en el navegador:
+    H.264 High, 30 cuadros por segundo, 30 s, 20,6 MB; cuadros revisados
+    (partida, ancho, altillo, interior abierto, corredizas espejo, frentes,
+    tiradores, tarjeta final);
+  - 188 pruebas (el guion del placard con 160 combinaciones al azar y el de
+    los muebles con 40 por familia), tipos, lint y build;
+  - el menú a 390 y a 1440 px, sin scroll horizontal.
+- **No verificado:**
+  - cuánto tarda con una placa real (acá, por software, 13 minutos para 30 s);
+  - Safari e iPhone; Compartir en un teléfono real.
+
 ## Hecho pero sin poder verificarlo en producción
 
 - **Acceso por email.** En producción no hay proveedor de email configurado:

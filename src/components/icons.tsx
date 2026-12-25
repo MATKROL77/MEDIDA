@@ -81,3 +81,9 @@ export const IconCamera = ({ className = "size-5" }: P) => (
     <circle cx="12" cy="12.6" r="3.4" />
   </svg>
 );
+export const IconVideo = ({ className = "size-5" }: P) => (
+  <svg {...base} className={className}>
+    <rect x="3.5" y="6" width="12.5" height="12" rx="2" />
+    <path d="m16 10.5 4.5-2.5v8L16 13.5" />
+  </svg>
+);

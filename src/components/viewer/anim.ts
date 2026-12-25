@@ -101,6 +101,12 @@ export type SceneAnim = {
   settledUntil: number;
   /** la última vez que algo se movió (performance.now()): mientras haya movimiento, el 3D no se duerme */
   activeAt: number;
+  /**
+   * El reloj de las animaciones (ms): el de la página, salvo mientras se graba
+   * un video cuadro a cuadro, que avanza 1/30 s por cuadro por lento o rápido
+   * que dibuje el equipo. Nunca vuelve para atrás.
+   */
+  now: () => number;
 };
 
 export const SceneAnimContext = createContext<SceneAnim | null>(null);
